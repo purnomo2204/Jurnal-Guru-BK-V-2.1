@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { AnimatePresence, motion } from "motion/react";
 import Swal from 'sweetalert2';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { initializeApp, getApp } from 'firebase/app';
+import { initializeApp, getApp, setLogLevel } from 'firebase/app';
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, getDoc, getDocs, collection, Firestore, deleteDoc, onSnapshot, query, where } from 'firebase/firestore';
 import { getMessaging, onMessage } from 'firebase/messaging';
 import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, User, signOut } from 'firebase/auth';
@@ -96,7 +96,7 @@ const App: React.FC = () => {
   const [teacherData, setTeacherData] = useState<TeacherData>(() => getSaved('guru_bk_teacher_data', {
     name: '',
     nip: '',
-    school: 'SMP NEGERI 2 MAGELANG',
+    school: '',
     schoolAddress: '',
     academicYear: '',
     accessPassword: '',
@@ -110,14 +110,6 @@ const App: React.FC = () => {
     phone: '',
     schoolPassword: '@Dutatama220469'
   }));
-
-  useEffect(() => {
-    if (teacherData.school === '') {
-      const updatedTeacherData = { ...teacherData, school: 'SMP NEGERI 2 MAGELANG' };
-      setTeacherData(updatedTeacherData);
-      localStorage.setItem('guru_bk_teacher_data', JSON.stringify(updatedTeacherData));
-    }
-  }, []);
 
   useEffect(() => {
     const path = location.pathname;
@@ -736,6 +728,7 @@ const App: React.FC = () => {
         t.learningStyle?.toLowerCase().includes(query) ||
         t.personalityType?.toLowerCase().includes(query) ||
         t.multipleIntelligences?.toLowerCase().includes(query) ||
+        t.iq?.toLowerCase().includes(query) ||
         t.talentInterest?.toLowerCase().includes(query) ||
         t.careerKey?.toLowerCase().includes(query)
       );
@@ -928,15 +921,62 @@ const App: React.FC = () => {
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
+  const [isFirebaseConnected, setIsFirebaseConnected] = useState<boolean | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   const [userStatus, setUserStatus] = useState<'pending' | 'approved' | 'rejected' | 'trial' | 'new' | null>(null);
   const [trialDaysLeft, setTrialDaysLeft] = useState<number | null>(null);
   const [upgradeRequested, setUpgradeRequested] = useState<boolean>(false);
   const [registeredAccounts, setRegisteredAccounts] = useState<any[]>([]);
+  const [isStandardAccountEnabled, setIsStandardAccountEnabled] = useState<boolean>(true);
+
+  // Firebase Connection Test
+  useEffect(() => {
+    if (!db) return;
+    
+    const testConnection = async () => {
+      try {
+        // Try to get a non-existent doc from server to test connectivity
+        // We use a small timeout to avoid long waits
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Firebase connection timeout')), 10000)
+        );
+        
+        const testPromise = getDoc(doc(db, 'system_config', 'connection_test'));
+        
+        await Promise.race([testPromise, timeoutPromise]);
+        setIsFirebaseConnected(true);
+      } catch (error) {
+        console.error("Firebase connection test failed:", error);
+        setIsFirebaseConnected(false);
+      }
+    };
+
+    if (!isOffline) {
+      testConnection();
+    } else {
+      setIsFirebaseConnected(false);
+    }
+  }, [db, isOffline, retryCount]);
+  useEffect(() => {
+    if (!db || isFirebaseConnected === false) return;
+    const configDocRef = doc(db, "system_config", "registration_config");
+    const unsubscribe = onSnapshot(configDocRef, (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        setIsStandardAccountEnabled(data.isStandardAccountEnabled !== false);
+      } else {
+        setIsStandardAccountEnabled(true);
+      }
+    }, (error) => {
+      console.error("Error listening registration config:", error);
+    });
+    return () => unsubscribe();
+  }, [db]);
 
   // Fetch approved/trial accounts for the list
   useEffect(() => {
-    if (!db) return;
+    if (!db || isFirebaseConnected === false) return;
     const fetchAccounts = async () => {
       try {
         // Query approved or trial users
@@ -1242,6 +1282,7 @@ const App: React.FC = () => {
   const initFirebase = (config: FirebaseConfig) => {
     if (config.apiKey && config.projectId && config.apiKey.startsWith('AIzaSy')) {
       try {
+        setLogLevel('error');
         // Check if app already initialized to avoid error
         let app;
         try {
@@ -1565,7 +1606,6 @@ const App: React.FC = () => {
     if (error instanceof Error) {
       errorMessage = error.message;
     } else if (typeof error === 'object' && error !== null) {
-      // Try to extract message from Firestore error objects
       errorMessage = (error as any).message || String(error);
     } else {
       errorMessage = String(error);
@@ -1577,27 +1617,16 @@ const App: React.FC = () => {
       path,
       authInfo: {
         userId: currentUser?.uid,
-        email: currentUser?.email,
-        emailVerified: currentUser?.emailVerified,
-        isAnonymous: currentUser?.isAnonymous,
-        tenantId: currentUser?.tenantId,
-        providerInfo: currentUser?.providerData.map(provider => ({
-          providerId: provider.providerId,
-          displayName: provider.displayName,
-          email: provider.email,
-          photoUrl: provider.photoURL
-        })) || []
+        email: currentUser?.email
       }
     };
 
-    // Safe logging without JSON.stringify if possible, or with a fallback
     console.error('Firestore Error Details:', errInfo);
     
     try {
       const serialized = JSON.stringify(errInfo);
       console.error('Firestore Error (JSON):', serialized);
       showNotification("Gagal sinkronisasi ke Cloud. Periksa koneksi atau izin.", "error");
-      // Don't re-throw a stringified JSON if it might be huge or fail, just throw the message
       throw new Error(`Firestore ${operationType} at ${path}: ${errorMessage}`);
     } catch (stringifyError) {
       console.error('Could not stringify Firestore error info:', stringifyError);
@@ -2335,19 +2364,19 @@ const App: React.FC = () => {
   const handleAddTda = (record: TDA) => {
     setTdaRecords(prev => [record, ...prev]);
     syncDataToCloud('tda' as any, record);
-    showNotification("Data TDA berhasil ditambahkan", "success");
+    showNotification("Data TES DIAGNOSTIK AWAL berhasil ditambahkan", "success");
   };
 
   const handleUpdateTda = (record: TDA) => {
     setTdaRecords(prev => prev.map(r => r.id === record.id ? record : r));
     syncDataToCloud('tda' as any, record);
-    showNotification("Data TDA berhasil diperbarui", "success");
+    showNotification("Data TES DIAGNOSTIK AWAL berhasil diperbarui", "success");
   };
 
   const handleDeleteTda = (id: string) => {
     setTdaRecords(prev => prev.filter(r => r.id !== id));
     deleteFromFirebase('tda', id);
-    showNotification("Data TDA berhasil dihapus", "success");
+    showNotification("Data TES DIAGNOSTIK AWAL berhasil dihapus", "success");
   };
 
   const handleAddProblemReport = (report: ProblemReport, syncOnline: boolean = true) => {
@@ -2545,45 +2574,56 @@ const App: React.FC = () => {
               id: Date.now().toString() + Math.random().toString(36).substr(2, 9) + idx,
               academicYear: selectedAcademicYear,
               studentCode: generateStudentCode(),
+              // Section I. Identitas Peserta Didik
               nis: (row['NIS'] || '').toString().trim(),
               nisn: (row['NISN'] || '').toString().trim(),
-              name: (row['Nama Lengkap'] || '').toString().trim(),
+              name: (row['Nama Lengkap'] || row['Nama'] || '').toString().trim(),
+              nickname: (row['Nama Panggilan'] || row['Panggilan'] || '').toString().trim(),
+              gender: (row['Jenis Kelamin'] || row['L/P'] || '').toString().trim(),
               className: (row['Kelas'] || '').toString().trim(),
-              gender: (row['Jenis Kelamin'] || '').toString().trim(),
-              attendanceNumber: (row['Nomor Absen'] || '').toString().trim(),
-              nickname: (row['Nama Panggilan'] || '').toString().trim(),
+              homeroomTeacher: (row['Wali Kelas'] || row['Nama Wali Kelas'] || '').toString().trim(),
+              attendanceNumber: (row['Nomor Absen'] || row['No. Absen'] || row['Absen'] || '').toString().trim(),
+              status: (row['Status Siswa'] || 'Aktif').toString().trim(),
               birthPlace: (row['Tempat Lahir'] || '').toString().trim(),
               birthDate: (row['Tanggal Lahir'] || '').toString().trim(),
-              religion: (row['Agama'] || '').toString().trim(),
-              address: (row['Alamat'] || '').toString().trim(),
+              religion: (row['Agama'] || row['Agama Siswa'] || row['Agama Ayah'] || '').toString().trim(),
+              address: (row['Alamat Lengkap'] || row['Alamat'] || '').toString().trim(),
               domicile: (row['Domisili'] || '').toString().trim(),
-              phone: (row['Kontak'] || '').toString().trim(),
+              childStatus: (row['Status Anak'] || '').toString().trim(),
+              bloodType: (row['Golongan Darah'] || row['Gol Darah'] || '').toString().trim(),
+              phone: (row['No. WA / HP Siswa'] || row['Kontak'] || row['No. HP'] || row['Telepon'] || '').toString().trim(),
+
+              // Section II. Potensi & Minat
               hobby: (row['Hobi'] || '').toString().trim(),
               ambition: (row['Cita-cita'] || '').toString().trim(),
-              furtherSchool: (row['Sekolah Lanjut'] || '').toString().trim(),
-              previousSchool: (row['Asal SD'] || '').toString().trim(),
-              bestFriend: (row['Teman Akrab'] || '').toString().trim(),
+              favoriteSubject: (row['Mapel Disukai'] || '').toString().trim(),
+              dislikedSubject: (row['Mapel Tidak Disukai'] || '').toString().trim(),
+              furtherSchool: (row['Cita-cita Sekolah Lanjut'] || row['Sekolah Lanjut'] || '').toString().trim(),
+              bestFriend: (row['Teman Akrab di Sekolah'] || row['Teman Akrab'] || '').toString().trim(),
               achievements: (row['Prestasi'] || '').toString().trim(),
               extracurricular: (row['Ekstrakurikuler'] || '').toString().trim(),
+
+              // Section III. Lingkungan & Keluarga
               livingWith: (row['Tinggal Bersama'] || '').toString().trim(),
-              siblingsCount: (row['Jumlah Saudara'] || '').toString().trim(),
-              birthOrder: (row['Anak Ke'] || '').toString().trim(),
               fatherName: (row['Nama Ayah'] || '').toString().trim(),
+              fatherAddress: (row['Alamat Ayah'] || row['Alamat Ayah Kandung'] || '').toString().trim(),
+              fatherPhone: (row['No. HP Ayah'] || row['No HP Ayah'] || row['Nomor Telepon Ayah'] || row['Telepon Ayah'] || '').toString().trim(),
               fatherJob: (row['Pekerjaan Ayah'] || '').toString().trim(),
-              fatherPhone: (row['Nomor Telepon Ayah'] || row['Telepon Ayah'] || '').toString().trim(),
               fatherEducation: (row['Pendidikan Ayah'] || '').toString().trim(),
-              motherName: (row['Nama Ibu'] || '').toString().trim(),
-              motherJob: (row['Pekerjaan Ibu'] || '').toString().trim(),
-              motherPhone: (row['Nomor Telepon Ibu'] || row['Telepon Ibu'] || '').toString().trim(),
-              motherEducation: (row['Pendidikan Ibu'] || '').toString().trim(),
               fatherReligion: (row['Agama Ayah'] || '').toString().trim(),
+              motherName: (row['Nama Ibu'] || '').toString().trim(),
+              motherAddress: (row['Alamat Ibu'] || row['Alamat Ibu Kandung'] || '').toString().trim(),
+              motherPhone: (row['No. HP Ibu'] || row['No HP Ibu'] || row['Nomor Telepon Ibu'] || row['Telepon Ibu'] || '').toString().trim(),
+              motherJob: (row['Pekerjaan Ibu'] || '').toString().trim(),
+              motherEducation: (row['Pendidikan Ibu'] || '').toString().trim(),
               motherReligion: (row['Agama Ibu'] || '').toString().trim(),
-              parentAddress: (row['Alamat Ortu Wali'] || '').toString().trim(),
-              parentPhoneWA: (row['No. WA / HP Orang Tua'] || '').toString().trim(),
               guardianName: (row['Nama Wali'] || '').toString().trim(),
+              guardianStatus: (row['Status Wali'] || '').toString().trim(),
+              guardianPhone: (row['No. HP Wali'] || row['No HP Wali'] || row['Nomor Telepon Wali'] || row['Telepon Wali'] || '').toString().trim(),
               guardianJob: (row['Pekerjaan Wali'] || '').toString().trim(),
               guardianAddress: (row['Alamat Wali'] || '').toString().trim(),
-              bloodType: (row['Golongan Darah'] || '').toString().trim(),
+              parentAddress: (row['Alamat Ayah'] || row['Alamat Ibu'] || row['Alamat Wali'] || '').toString().trim(),
+              parentPhoneWA: (row['No. HP Ayah'] || row['No. HP Ibu'] || row['No. HP Wali'] || '').toString().trim(),
               photo: "",
               notes: "",
             } as Student;
@@ -2617,27 +2657,54 @@ const App: React.FC = () => {
   const handleDownloadTemplate = () => {
     const template = [
       {
-        "Nama Lengkap": "Contoh Nama Siswa",
+        // I. Identitas Peserta Didik
         "NIS": "12345",
         "NISN": "0012345678",
-        "Kelas": "X-A",
+        "Nama Lengkap": "Ahmad Fauzi",
+        "Nama Panggilan": "Ahmad",
         "Jenis Kelamin": "Laki-laki",
+        "Kelas": "VII A",
+        "Wali Kelas": "Budi Santoso, S.Pd.",
         "Nomor Absen": "1",
+        "Status Siswa": "Aktif",
         "Tempat Lahir": "Jakarta",
-        "Tanggal Lahir": "2008-01-01",
-        "Alamat": "Jl. Contoh No. 123",
-        "Kontak": "08123456789",
+        "Tanggal Lahir": "2010-05-15",
+        "Agama": "Islam",
+        "Alamat Lengkap": "Jl. Merdeka No. 45",
+        "Domisili": "Dalam Kota",
+        "Status Anak": "Orang Tua Lengkap",
         "Golongan Darah": "O",
-        "Hobi": "Membaca",
-        "Cita-cita": "Dokter",
-        "Prestasi": "Juara 1 Lomba Cerdas Cermat",
+        "No. WA / HP Siswa": "081234567890",
+
+        // II. Potensi & Minat
+        "Hobi": "Membaca, Futsal",
+        "Cita-cita": "Insinyur",
+        "Mapel Disukai": "Matematika",
+        "Mapel Tidak Disukai": "Bahasa Inggris",
+        "Cita-cita Sekolah Lanjut": "SMA",
+        "Teman Akrab di Sekolah": "Budi, Rizky",
+        "Prestasi": "Juara 1 Lomba Sains",
         "Ekstrakurikuler": "Pramuka, PMR",
-        "Nama Ayah": "Nama Ayah",
-        "Nama Ibu": "Nama Ibu",
-        "Pekerjaan Ayah": "Wiraswasta",
-        "Pekerjaan Ibu": "Ibu Rumah Tangga",
-        "Alamat Ortu Wali": "Sama dengan siswa",
-        "No. WA / HP Orang Tua": "08123456789"
+
+        // III. Lingkungan & Keluarga
+        "Tinggal Bersama": "Kedua Orang Tua",
+        "Nama Ayah": "Rahmat Hidayat",
+        "Alamat Ayah": "Jl. Merdeka No. 45",
+        "No. HP Ayah": "081234567891",
+        "Pekerjaan Ayah": "PNS",
+        "Pendidikan Ayah": "S1",
+        "Agama Ayah": "Islam",
+        "Nama Ibu": "Siti Rahma",
+        "Alamat Ibu": "Jl. Merdeka No. 45",
+        "No. HP Ibu": "081234567892",
+        "Pekerjaan Ibu": "Guru",
+        "Pendidikan Ibu": "S1",
+        "Agama Ibu": "Islam",
+        "Nama Wali": "-",
+        "Status Wali": "-",
+        "No. HP Wali": "-",
+        "Pekerjaan Wali": "-",
+        "Alamat Wali": "-"
       }
     ];
     const ws = XLSX.utils.json_to_sheet(template);
@@ -3046,6 +3113,7 @@ const App: React.FC = () => {
             onRegister={handleRegister}
             onLoginManual={handleLoginManual}
             registeredAccounts={registeredAccounts}
+            isStandardAccountEnabled={isStandardAccountEnabled}
           />
         );
       case ViewMode.HOME: 
@@ -3264,28 +3332,30 @@ const App: React.FC = () => {
         return <StudentPersonalBook 
           student={selectedStudent}
           students={filteredStudents}
-          counselingLogs={filteredCounselingLogs}
-          achievements={filteredAchievements}
-          violations={filteredViolations}
-          eventLogs={filteredEventLogs}
-          attendanceRecords={filteredAttendance}
-          akpdResponses={filteredAkpd}
+          counselingLogs={counselingLogs}
+          achievements={achievements}
+          violations={violations}
+          eventLogs={eventLogs}
+          attendanceRecords={attendanceRecords}
+          akpdResponses={akpdResponses}
           akpdQuestions={akpdQuestions}
-          homeVisits={filteredHomeVisits}
-          tdaRecords={filteredTda}
+          homeVisits={homeVisits}
+          tdaRecords={tdaRecords}
           setView={setView} 
           teacherData={teacherData}
           onUpdate={handleUpdateStudent}
           onDelete={handleDeleteStudent}
           onAddAchievement={handleAddAchievement}
           onAddViolation={handleAddViolation}
+          onUpdateViolation={handleUpdateViolation}
+          onDeleteViolation={handleDeleteViolation}
           onAddReportMutation={handleAddReportMutation}
           onUpdateReportMutation={handleUpdateReportMutation}
           googleFormUrl={googleFormUrl}
           onDownloadExcelTemplate={handleDownloadTemplate}
           onUploadExcel={() => excelInputRef.current?.click()}
           onSelectStudent={(id) => setSelectedStudentIdForBook(id)}
-          reportAndMutations={filteredReportMutations}
+          reportAndMutations={reportAndMutations}
         />;
 
       case ViewMode.STUDENT_LIST:
@@ -3913,19 +3983,29 @@ const App: React.FC = () => {
           </p>
         </div>
       )}
-      {(isOffline || syncQueue.length > 0) && (
-        <div className={`fixed top-0 left-0 w-full z-[10000] ${isOffline ? 'bg-rose-500' : 'bg-amber-500'} text-white px-4 py-1.5 flex items-center justify-center gap-4 animate-in slide-in-from-top-full duration-300 shadow-lg`}>
+      {(isOffline || isFirebaseConnected === false || syncQueue.length > 0) && (
+        <div className={`fixed top-0 left-0 w-full z-[10000] ${isOffline || isFirebaseConnected === false ? 'bg-rose-500' : 'bg-amber-500'} text-white px-4 py-1.5 flex items-center justify-center gap-4 animate-in slide-in-from-top-full duration-300 shadow-lg`}>
           <div className="flex items-center gap-2">
-            {isOffline ? <WifiOff className="w-4 h-4 animate-pulse" /> : <Wifi className="w-4 h-4" />}
+            {isOffline || isFirebaseConnected === false ? <WifiOff className="w-4 h-4 animate-pulse" /> : <Wifi className="w-4 h-4" />}
             <span className="text-[10px] font-black uppercase tracking-[0.2em]">
-              {isOffline ? 'Mode Offline Aktif — Data Tersimpan Secara Lokal' : 'Kembali Online — Sinkronisasi Cloud Aktif'}
+              {isOffline ? 'Mode Offline Aktif — Data Tersimpan Secara Lokal' : 
+               isFirebaseConnected === false ? 'Gagal Terhubung ke Cloud — Mode Lokal Aktif' :
+               'Kembali Online — Sinkronisasi Cloud Aktif'}
             </span>
+            {isFirebaseConnected === false && !isOffline && (
+              <button 
+                onClick={() => setRetryCount(prev => prev + 1)}
+                className="ml-2 bg-white/20 hover:bg-white/30 px-2 py-0.5 rounded text-[9px] font-bold transition-all flex items-center gap-1"
+              >
+                <RefreshCw className="w-3 h-3" /> Coba Lagi
+              </button>
+            )}
           </div>
           {syncQueue.length > 0 && (
             <div className="flex items-center gap-2 border-l border-white/20 pl-4">
               <RefreshCw className="w-3 h-3 animate-spin" />
               <span className="text-[10px] font-black uppercase tracking-[0.2em]">{syncQueue.length} Data Menunggu Sinkronisasi</span>
-              {!isOffline && (
+              {!isOffline && isFirebaseConnected !== false && (
                 <button 
                   onClick={processSyncQueue}
                   className="ml-2 bg-white/20 hover:bg-white/30 px-2 py-0.5 rounded text-[8px] font-black uppercase transition-all"
@@ -3955,6 +4035,7 @@ const App: React.FC = () => {
               onRegister={handleRegister}
               onLoginManual={handleLoginManual}
               registeredAccounts={registeredAccounts}
+              isStandardAccountEnabled={isStandardAccountEnabled}
             />
           } />
           <Route path="/kotak-masalah-siswa" element={

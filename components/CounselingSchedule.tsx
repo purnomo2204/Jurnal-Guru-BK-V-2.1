@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { ViewMode, Student, CounselingSchedule, TeacherData } from '../types';
+import Pagination from './Pagination';
 import { ArrowLeft, Plus, Edit, Trash2, Calendar, Clock, Search, User, Mail } from 'lucide-react';
 import CounselingInvitationModal from './CounselingInvitationModal';
 
@@ -90,6 +91,19 @@ const CounselingScheduleComponent: React.FC<CounselingScheduleProps> = ({
       return b.time.localeCompare(a.time);
     });
   }, [schedules, searchTerm]);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
+  const totalPages = Math.max(1, Math.ceil(filteredSchedules.length / itemsPerPage));
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm]);
+
+  const paginatedSchedules = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredSchedules.slice(start, start + itemsPerPage);
+  }, [filteredSchedules, currentPage]);
 
   return (
     <div className="max-w-6xl mx-auto space-y-10 pb-20 animate-fade-in text-left">
@@ -218,12 +232,12 @@ const CounselingScheduleComponent: React.FC<CounselingScheduleProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {filteredSchedules.length === 0 ? (
+              {paginatedSchedules.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="p-4 text-center text-slate-500 italic text-[10px]">Belum ada jadwal konseling.</td>
                 </tr>
               ) : (
-                filteredSchedules.map(schedule => (
+                paginatedSchedules.map(schedule => (
                   <tr key={schedule.id} className="hover:bg-white/5 transition-colors group">
                     <td className="p-2.5">
                       <p className="text-[10px] font-bold text-slate-800">{schedule.studentName}</p>
@@ -264,6 +278,16 @@ const CounselingScheduleComponent: React.FC<CounselingScheduleProps> = ({
               )}
             </tbody>
           </table>
+        </div>
+
+        <div className="p-4 border-t border-slate-100">
+          <Pagination 
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+            totalItems={filteredSchedules.length}
+            itemsPerPage={15}
+          />
         </div>
       </div>
       {selectedSchedule && (

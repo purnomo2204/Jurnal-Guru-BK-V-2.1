@@ -34,7 +34,11 @@ import {
   ExternalLink,
   CloudUpload,
   Link,
-  MessageCircle
+  MessageCircle,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import FormActions from "./FormActions";
@@ -154,6 +158,8 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
   const [isLoading, setIsLoading] = useState(false);
 
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 16;
 
   const handleSelectAll = () => {
     if (selectedStudentIds.length === filteredStudents.length) {
@@ -312,10 +318,12 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
     fatherPhone: "",
     fatherJob: "",
     fatherEducation: "",
+    fatherReligion: "",
     motherName: "",
     motherPhone: "",
     motherJob: "",
     motherEducation: "",
+    motherReligion: "",
     parentAddress: "",
     photo: "",
     guardianName: "",
@@ -326,6 +334,12 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
     childStatus: "",
     favoriteSubject: "",
     dislikedSubject: "",
+    previousSchool: "",
+    height: "",
+    weight: "",
+    birthOrder: "",
+    siblingsCount: "",
+    specialHealthNote: "",
   });
 
   const [groupFormData, setGroupFormData, clearGroupFormData] = useFormDraft<Partial<CounselingGroup>>("draft_group_form", {
@@ -455,6 +469,36 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
     return result;
   }, [students, searchQuery, classFilter, statusFilter, domicileFilter, sortConfig]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredStudents.length / itemsPerPage));
+  const validCurrentPage = Math.min(currentPage, totalPages);
+
+  const paginatedStudents = useMemo(() => {
+    const startIndex = (validCurrentPage - 1) * itemsPerPage;
+    return filteredStudents.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredStudents, validCurrentPage, itemsPerPage]);
+
+  const getPageNumbers = (current: number, total: number) => {
+    const pages: (number | string)[] = [];
+    if (total <= 7) {
+      for (let i = 1; i <= total; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (current > 3) {
+        pages.push("...");
+      }
+      const start = Math.max(2, current - 1);
+      const end = Math.min(total - 1, current + 1);
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+      if (current < total - 2) {
+        pages.push("...");
+      }
+      pages.push(total);
+    }
+    return pages;
+  };
+
   const handleCopyAkpdLink = (student: Student) => {
     let url =
       window.location.origin +
@@ -549,36 +593,58 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
     const dataToExport = filteredStudents.map((s, index) => ({
       'No': index + 1,
       'ID Siswa': s.studentCode || '',
+      // I. Identitas Peserta Didik
       'NIS': s.nis || '',
       'NISN': s.nisn || '',
       'Nama Lengkap': s.name || '',
       'Nama Panggilan': s.nickname || '',
       'Jenis Kelamin': s.gender || '',
       'Kelas': s.className || '',
-      'No. Absen': s.attendanceNumber || '',
+      'Wali Kelas': s.homeroomTeacher || '',
+      'Nomor Absen': s.attendanceNumber || '',
+      'Status Siswa': s.status || 'Aktif',
       'Tempat Lahir': s.birthPlace || '',
       'Tanggal Lahir': s.birthDate || '',
-      'Alamat': s.address || '',
-      'Domisili': s.domicile || '',
-      'No. HP': s.phone || '',
-      'Wali Kelas': s.homeroomTeacher || '',
-      'Status Anak': s.childStatus || '',
       'Agama': s.religion || '',
+      'Alamat Lengkap': s.address || '',
+      'Domisili': s.domicile || '',
+      'Status Anak': s.childStatus || '',
       'Golongan Darah': s.bloodType || '',
-      'Tinggi Badan': s.height || '',
-      'Berat Badan': s.weight || '',
+      'Tinggi Badan (cm)': s.height || '',
+      'Berat Badan (kg)': s.weight || '',
+      'Anak Ke': s.birthOrder || '',
+      'Jumlah Bersaudara': s.siblingsCount || '',
+      'Sekolah Asal': s.previousSchool || '',
+      'Catatan Kesehatan Khusus': s.specialHealthNote || '',
+      'No. WA / HP Siswa': s.phone || '',
+      // II. Potensi & Minat
       'Hobi': s.hobby || '',
       'Cita-cita': s.ambition || '',
-      'Sekolah Lanjut': s.furtherSchool || '',
+      'Mapel Disukai': s.favoriteSubject || '',
+      'Mapel Tidak Disukai': s.dislikedSubject || '',
+      'Cita-cita Sekolah Lanjut': s.furtherSchool || '',
+      'Teman Akrab di Sekolah': s.bestFriend || '',
       'Prestasi': s.achievements || '',
       'Ekstrakurikuler': s.extracurricular || '',
+      // III. Lingkungan & Keluarga
       'Tinggal Bersama': s.livingWith || '',
       'Nama Ayah': s.fatherName || '',
+      'Alamat Ayah': s.fatherAddress || '',
+      'No. HP Ayah': s.fatherPhone || '',
       'Pekerjaan Ayah': s.fatherJob || '',
+      'Pendidikan Ayah': s.fatherEducation || '',
+      'Agama Ayah': s.fatherReligion || '',
       'Nama Ibu': s.motherName || '',
+      'Alamat Ibu': s.motherAddress || '',
+      'No. HP Ibu': s.motherPhone || '',
       'Pekerjaan Ibu': s.motherJob || '',
+      'Pendidikan Ibu': s.motherEducation || '',
+      'Agama Ibu': s.motherReligion || '',
       'Nama Wali': s.guardianName || '',
+      'Status Wali': s.guardianStatus || '',
+      'No. HP Wali': s.guardianPhone || '',
       'Pekerjaan Wali': s.guardianJob || '',
+      'Alamat Wali': s.guardianAddress || '',
       'Tahun Ajaran': s.academicYear || '',
     }));
 
@@ -708,6 +774,7 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
           { key: "attendanceNumber", labels: ["No. Absen", "Absen"] },
           { key: "birthPlace", labels: ["Tempat Lahir"] },
           { key: "birthDate", labels: ["Tanggal Lahir"] },
+          { key: "religion", labels: ["Agama"] },
           { key: "address", labels: ["Alamat"] },
           { key: "domicile", labels: ["Domisili"] },
           { key: "phone", labels: ["No. HP", "HP", "Telepon"] },
@@ -716,6 +783,22 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
           { key: "favoriteSubject", labels: ["Mapel Disukai"] },
           { key: "dislikedSubject", labels: ["Mapel Tidak Disukai"] },
           { key: "bloodType", labels: ["Golongan Darah", "Gol Darah"] },
+          { key: "height", labels: ["Tinggi Badan", "Tinggi"] },
+          { key: "weight", labels: ["Berat Badan", "Berat"] },
+          { key: "birthOrder", labels: ["Anak Ke"] },
+          { key: "siblingsCount", labels: ["Jumlah Bersaudara", "Saudara"] },
+          { key: "previousSchool", labels: ["Sekolah Asal", "Asal Sekolah"] },
+          { key: "specialHealthNote", labels: ["Catatan Kesehatan", "Penyakit Khusus"] },
+          { key: "fatherName", labels: ["Nama Ayah"] },
+          { key: "fatherPhone", labels: ["HP Ayah", "Telepon Ayah"] },
+          { key: "fatherJob", labels: ["Pekerjaan Ayah"] },
+          { key: "fatherEducation", labels: ["Pendidikan Ayah"] },
+          { key: "fatherReligion", labels: ["Agama Ayah"] },
+          { key: "motherName", labels: ["Nama Ibu"] },
+          { key: "motherPhone", labels: ["HP Ibu", "Telepon Ibu"] },
+          { key: "motherJob", labels: ["Pekerjaan Ibu"] },
+          { key: "motherEducation", labels: ["Pendidikan Ibu"] },
+          { key: "motherReligion", labels: ["Agama Ibu"] },
         ];
 
         studentFields.forEach((field) => {
@@ -1079,6 +1162,27 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
                     className="w-full bg-slate-100 border border-slate-200 rounded-xl p-3 text-xs font-normal text-slate-500 outline-none cursor-not-allowed shadow-inner"
                   />
                 </div>
+                <div className="space-y-0.5">
+                  <label className="text-xs font-black text-slate-500 uppercase tracking-tight">
+                    Agama
+                  </label>
+                  <select
+                    value={formData.religion || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, religion: e.target.value })
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:border-primary transition-all shadow-sm"
+                  >
+                    <option value="">-- Pilih Agama --</option>
+                    <option value="Islam">Islam</option>
+                    <option value="Kristen">Kristen</option>
+                    <option value="Katolik">Katolik</option>
+                    <option value="Hindu">Hindu</option>
+                    <option value="Buddha">Buddha</option>
+                    <option value="Khonghucu">Khonghucu</option>
+                    <option value="Lainnya">Lainnya</option>
+                  </select>
+                </div>
                 <div className="space-y-0.5 md:col-span-2">
                   <label className="text-xs font-normal text-slate-500 uppercase tracking-tight">
                     Alamat Lengkap
@@ -1161,6 +1265,88 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
                       setFormData({ ...formData, phone: e.target.value })
                     }
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[10px] font-bold text-slate-800 outline-none focus:border-primary transition-all shadow-sm"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                    Sekolah Asal (SD/SMP)
+                  </label>
+                  <input
+                    value={formData.previousSchool || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, previousSchool: e.target.value })
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[10px] font-bold text-slate-800 outline-none focus:border-primary transition-all shadow-sm"
+                    placeholder="Contoh: SD Negeri 1 Kota"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                    Tinggi Badan (cm)
+                  </label>
+                  <input
+                    type="number"
+                    value={formData.height || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, height: e.target.value })
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[10px] font-bold text-slate-800 outline-none focus:border-primary transition-all shadow-sm"
+                    placeholder="Contoh: 155"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                    Berat Badan (kg)
+                  </label>
+                  <input
+                    type="number"
+                    value={formData.weight || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, weight: e.target.value })
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[10px] font-bold text-slate-800 outline-none focus:border-primary transition-all shadow-sm"
+                    placeholder="Contoh: 45"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                    Anak Ke-
+                  </label>
+                  <input
+                    type="number"
+                    value={formData.birthOrder || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, birthOrder: e.target.value })
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[10px] font-bold text-slate-800 outline-none focus:border-primary transition-all shadow-sm"
+                    placeholder="Contoh: 2"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                    Jumlah Bersaudara
+                  </label>
+                  <input
+                    type="number"
+                    value={formData.siblingsCount || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, siblingsCount: e.target.value })
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[10px] font-bold text-slate-800 outline-none focus:border-primary transition-all shadow-sm"
+                    placeholder="Contoh: 3"
+                  />
+                </div>
+                <div className="space-y-0.5 md:col-span-2">
+                  <label className="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em]">
+                    Catatan Kesehatan / Penyakit Khusus
+                  </label>
+                  <input
+                    value={formData.specialHealthNote || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, specialHealthNote: e.target.value })
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[10px] font-bold text-slate-800 outline-none focus:border-primary transition-all shadow-sm"
+                    placeholder="Isi jika ada riwayat alergi, asma, mata minus, dll."
                   />
                 </div>
               </div>
@@ -1361,12 +1547,66 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
                 </div>
                 <div className="space-y-0.5">
                   <label className="text-[8px] uppercase text-slate-500 font-black tracking-widest">
+                    Alamat Ayah
+                  </label>
+                  <input
+                    value={formData.fatherAddress || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, fatherAddress: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-bold text-slate-800 outline-none focus:border-blue-500 transition-all"
+                    placeholder="Alamat tempat tinggal ayah"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[8px] uppercase text-slate-500 font-black tracking-widest">
+                    No HP Ayah
+                  </label>
+                  <input
+                    value={formData.fatherPhone || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, fatherPhone: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-bold text-slate-800 outline-none focus:border-blue-500 transition-all"
+                    placeholder="Contoh: 081234567890"
+                  />
+                  {errors.fatherPhone && (
+                    <p className="text-[8px] text-rose-500 font-bold mt-0.5">{errors.fatherPhone}</p>
+                  )}
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[8px] uppercase text-slate-500 font-black tracking-widest">
                     Pekerjaan Ayah
                   </label>
                   <input
                     value={formData.fatherJob || ""}
                     onChange={(e) =>
                       setFormData({ ...formData, fatherJob: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-bold text-slate-800 outline-none focus:border-blue-500 transition-all"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[8px] uppercase text-slate-500 font-black tracking-widest">
+                    Pendidikan Terakhir Ayah
+                  </label>
+                  <input
+                    value={formData.fatherEducation || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, fatherEducation: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-bold text-slate-800 outline-none focus:border-blue-500 transition-all"
+                    placeholder="Contoh: SMA / S1"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[8px] uppercase text-slate-500 font-black tracking-widest">
+                    Agama Ayah
+                  </label>
+                  <input
+                    value={formData.fatherReligion || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, fatherReligion: e.target.value })
                     }
                     className="w-full bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-bold text-slate-800 outline-none focus:border-blue-500 transition-all"
                   />
@@ -1390,6 +1630,35 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
                 </div>
                 <div className="space-y-0.5">
                   <label className="text-[8px] uppercase text-slate-500 font-black tracking-widest">
+                    Alamat Ibu
+                  </label>
+                  <input
+                    value={formData.motherAddress || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, motherAddress: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-bold text-slate-800 outline-none focus:border-rose-500 transition-all"
+                    placeholder="Alamat tempat tinggal ibu"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[8px] uppercase text-slate-500 font-black tracking-widest">
+                    NO HP IBU
+                  </label>
+                  <input
+                    value={formData.motherPhone || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, motherPhone: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-bold text-slate-800 outline-none focus:border-rose-500 transition-all"
+                    placeholder="Contoh: 081234567890"
+                  />
+                  {errors.motherPhone && (
+                    <p className="text-[8px] text-rose-500 font-bold mt-0.5">{errors.motherPhone}</p>
+                  )}
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[8px] uppercase text-slate-500 font-black tracking-widest">
                     Pekerjaan Ibu
                   </label>
                   <input
@@ -1400,30 +1669,31 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
                     className="w-full bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-bold text-slate-800 outline-none focus:border-rose-500 transition-all"
                   />
                 </div>
-              </div>
-              <div className="space-y-0.5 md:col-span-2">
-                <label className="text-[8px] font-black text-emerald-600 uppercase tracking-[0.2em]">
-                  Alamat Orang Tua / Wali
-                </label>
-                <textarea
-                  value={formData.parentAddress || ""}
-                  onChange={(e) =>
-                    setFormData({ ...formData, parentAddress: e.target.value })
-                  }
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[10px] font-bold text-slate-800 outline-none focus:border-emerald-500 transition-all shadow-sm h-12"
-                />
-              </div>
-              <div className="space-y-0.5 md:col-span-2">
-                <label className="text-[8px] font-black text-emerald-600 uppercase tracking-[0.2em]">
-                  Nomor Telepon / WA orang tua
-                </label>
-                <input
-                  value={formData.parentPhoneWA || ""}
-                  onChange={(e) =>
-                    setFormData({ ...formData, parentPhoneWA: e.target.value })
-                  }
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[10px] font-bold text-slate-800 outline-none focus:border-emerald-500 transition-all shadow-sm"
-                />
+                <div className="space-y-0.5">
+                  <label className="text-[8px] uppercase text-slate-500 font-black tracking-widest">
+                    Pendidikan Terakhir Ibu
+                  </label>
+                  <input
+                    value={formData.motherEducation || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, motherEducation: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-bold text-slate-800 outline-none focus:border-rose-500 transition-all"
+                    placeholder="Contoh: SMA / S1"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[8px] uppercase text-slate-500 font-black tracking-widest">
+                    Agama Ibu
+                  </label>
+                  <input
+                    value={formData.motherReligion || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, motherReligion: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-bold text-slate-800 outline-none focus:border-rose-500 transition-all"
+                  />
+                </div>
               </div>
               <div className="p-4 bg-slate-50 rounded-xl space-y-3 border border-slate-100 shadow-inner md:col-span-2">
                 <p className="text-[8px] font-black text-amber-600 uppercase tracking-[0.2em]">
@@ -1444,6 +1714,48 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
                       }
                       className="w-full bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-bold text-slate-800 outline-none focus:border-amber-500 transition-all"
                     />
+                  </div>
+                  <div className="space-y-0.5">
+                    <label className="text-[8px] uppercase text-slate-500 font-black tracking-widest">
+                      Status Wali
+                    </label>
+                    <select
+                      value={formData.guardianStatus || ""}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          guardianStatus: e.target.value as any,
+                        })
+                      }
+                      className="w-full bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-bold text-slate-800 outline-none focus:border-amber-500 transition-all"
+                    >
+                      <option value="">-- Pilih Status Wali --</option>
+                      <option value="Kakek/ Nenek">Kakek/ Nenek</option>
+                      <option value="Kakak">Kakak</option>
+                      <option value="Saudara">Saudara</option>
+                      <option value="Orang Lain">Orang Lain</option>
+                      <option value="Yayasan">Yayasan</option>
+                      <option value="Lainnya">Lainnya</option>
+                    </select>
+                  </div>
+                  <div className="space-y-0.5">
+                    <label className="text-[8px] uppercase text-slate-500 font-black tracking-widest">
+                      No HP Wali
+                    </label>
+                    <input
+                      value={formData.guardianPhone || ""}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          guardianPhone: e.target.value,
+                        })
+                      }
+                      className="w-full bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-bold text-slate-800 outline-none focus:border-amber-500 transition-all"
+                      placeholder="Contoh: 081234567890"
+                    />
+                    {errors.guardianPhone && (
+                      <p className="text-[8px] text-rose-500 font-bold mt-0.5">{errors.guardianPhone}</p>
+                    )}
                   </div>
                   <div className="space-y-0.5">
                     <label className="text-[8px] uppercase text-slate-500 font-black tracking-widest">
@@ -1624,7 +1936,10 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
                 type="text"
                 placeholder="Cari nama, NIS, NISN, atau ID Siswa..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
                 className="w-full bg-white border border-slate-200 rounded-xl py-2.5 pl-9 pr-3 text-[10px] text-slate-800 outline-none focus:ring-4 focus:ring-primary/5 focus:border-primary transition-all shadow-sm"
               />
             </div>
@@ -1632,7 +1947,10 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
               <Filter className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-primary" />
               <select
                 value={classFilter}
-                onChange={(e) => setClassFilter(e.target.value)}
+                onChange={(e) => {
+                  setClassFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
                 className="w-full bg-white border border-slate-200 rounded-xl py-2.5 pl-9 pr-3 text-[9px] text-slate-800 appearance-none outline-none font-bold shadow-sm focus:border-primary uppercase tracking-widest"
               >
                 <option value="Semua Kelas">Semua Kelas</option>
@@ -1647,7 +1965,10 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
               <Filter className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-primary" />
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
                 className="w-full bg-white border border-slate-200 rounded-xl py-2.5 pl-9 pr-3 text-[9px] text-slate-800 appearance-none outline-none font-bold shadow-sm focus:border-primary uppercase tracking-widest"
               >
                 <option value="Semua Status">Semua Status</option>
@@ -1660,7 +1981,10 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
               <Filter className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-primary" />
               <select
                 value={domicileFilter}
-                onChange={(e) => setDomicileFilter(e.target.value)}
+                onChange={(e) => {
+                  setDomicileFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
                 className="w-full bg-white border border-slate-200 rounded-xl py-2.5 pl-9 pr-3 text-[9px] text-slate-800 appearance-none outline-none font-bold shadow-sm focus:border-primary uppercase tracking-widest"
               >
                 <option value="Semua Domisili">Semua Domisili</option>
@@ -1759,7 +2083,7 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
                     </tr>
                   ) : (
                     <AnimatePresence>
-                      {filteredStudents.map((s, idx) => (
+                      {paginatedStudents.map((s, idx) => (
                         <motion.tr
                           layout
                           initial={{ opacity: 0, y: 10 }}
@@ -1778,7 +2102,7 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
                           />
                         </td>
                         <td className="px-2 py-2 text-[10px] font-black text-slate-800 whitespace-nowrap">
-                          {idx + 1}
+                          {(validCurrentPage - 1) * itemsPerPage + idx + 1}
                         </td>
                         <td className="px-2 py-2 font-black text-primary text-[9px] tracking-widest whitespace-nowrap">
                           {s.studentCode || "-"}
@@ -1885,7 +2209,7 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
                 </div>
               ) : (
                 <AnimatePresence>
-                  {filteredStudents.map((s, idx) => (
+                  {paginatedStudents.map((s, idx) => (
                     <motion.div
                       layout
                       initial={{ opacity: 0, y: 10 }}
@@ -2012,6 +2336,75 @@ const StudentManagement: React.FC<StudentManagementProps> = ({
                 </AnimatePresence>
               )}
             </div>
+
+            {/* Pagination Controls */}
+            {filteredStudents.length > 0 && (
+              <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  Menampilkan <span className="font-black text-slate-800">{(validCurrentPage - 1) * itemsPerPage + 1}</span> - <span className="font-black text-slate-800">{Math.min(validCurrentPage * itemsPerPage, filteredStudents.length)}</span> dari <span className="font-black text-primary">{filteredStudents.length}</span> Siswa
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                  <button
+                    onClick={() => setCurrentPage(1)}
+                    disabled={validCurrentPage === 1}
+                    className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-white disabled:cursor-not-allowed transition-all shadow-sm"
+                    title="Halaman Pertama"
+                  >
+                    <ChevronsLeft className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                    disabled={validCurrentPage === 1}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-bold text-[10px] uppercase tracking-wider disabled:opacity-30 disabled:hover:bg-white disabled:cursor-not-allowed transition-all shadow-sm"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span>Kembali</span>
+                  </button>
+
+                  <div className="flex items-center gap-1 px-1">
+                    {getPageNumbers(validCurrentPage, totalPages).map((page, index) =>
+                      typeof page === "number" ? (
+                        <button
+                          key={index}
+                          onClick={() => setCurrentPage(page)}
+                          className={`min-w-[32px] h-8 px-2.5 rounded-xl font-black text-[10px] transition-all shadow-sm ${
+                            validCurrentPage === page
+                              ? "bg-primary text-white shadow-md shadow-primary/20 scale-105"
+                              : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      ) : (
+                        <span key={index} className="px-1 text-slate-400 font-black text-[10px]">
+                          ...
+                        </span>
+                      )
+                    )}
+                  </div>
+
+                  <button
+                    onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                    disabled={validCurrentPage >= totalPages}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-bold text-[10px] uppercase tracking-wider disabled:opacity-30 disabled:hover:bg-white disabled:cursor-not-allowed transition-all shadow-sm"
+                  >
+                    <span>Lanjut</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    onClick={() => setCurrentPage(totalPages)}
+                    disabled={validCurrentPage >= totalPages}
+                    className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-white disabled:cursor-not-allowed transition-all shadow-sm"
+                    title="Halaman Terakhir"
+                  >
+                    <ChevronsRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </>
       )}

@@ -4,6 +4,7 @@ import { AKPD_QUESTIONS } from '../constants';
 import { ArrowLeft, Plus, Trash2, Search, BarChart3, ClipboardCheck, Check, X, ChevronRight, ChevronLeft, PieChart, Users, User, Link, Copy, Info, Sheet, ExternalLink, Edit, Trophy, BookOpen, Loader2, Download, FileDown, RefreshCw } from 'lucide-react';
 import AkpdQuestionEditor from './AkpdQuestionEditor';
 import AkpdSheetIntegration from './AkpdSheetIntegration';
+import Pagination from './Pagination';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, BorderStyle, AlignmentType } from 'docx';
 import { saveAs } from 'file-saver';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
@@ -50,6 +51,19 @@ const NeedAssessmentComponent: React.FC<NeedAssessmentProps> = ({
   const [showRecommendationModal, setShowRecommendationModal] = useState(false);
   const [recommendations, setRecommendations] = useState<any[]>([]);
   const [recommendationType, setRecommendationType] = useState<'all' | 'class'>('all');
+  const [akpdCurrentPage, setAkpdCurrentPage] = useState(1);
+
+  const sortedAkpdResponses = useMemo(() => {
+    return [...akpdResponses].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  }, [akpdResponses]);
+
+  const itemsPerPage = 15;
+  const akpdTotalPages = Math.max(1, Math.ceil(sortedAkpdResponses.length / itemsPerPage));
+
+  const paginatedAkpdResponses = useMemo(() => {
+    const start = (akpdCurrentPage - 1) * itemsPerPage;
+    return sortedAkpdResponses.slice(start, start + itemsPerPage);
+  }, [sortedAkpdResponses, akpdCurrentPage]);
 
   useEffect(() => {
     const handleStorageChange = () => {
@@ -787,38 +801,52 @@ const NeedAssessmentComponent: React.FC<NeedAssessmentProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {akpdResponses.map(r => {
-                    const student = students.find(s => s.id === r.studentId);
-                    const score = r.responses.filter(res => res).length;
-                    return (
-                      <tr key={r.id} className="hover:bg-blue-500/5 transition-all group">
-                        <td className="p-2.5">
-                          <p className="font-black text-slate-800 uppercase tracking-tighter">{student?.name}</p>
-                          <p className="text-[9px] text-blue-500 uppercase font-black tracking-widest mt-0.5">{student?.className}</p>
-                        </td>
-                        <td className="p-2.5 text-slate-500 font-bold">{r.date}</td>
-                        <td className="p-2.5">
-                          <div className="flex items-center gap-2">
-                            <div className="w-24 h-1.5 bg-slate-50 rounded-full overflow-hidden border border-slate-200">
-                              <div className="h-full bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.5)]" style={{ width: `${(score/currentQuestions.length)*100}%` }} />
+                  {paginatedAkpdResponses.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="p-8 text-center text-slate-400 italic text-xs">Belum ada data AKPD.</td>
+                    </tr>
+                  ) : (
+                    paginatedAkpdResponses.map(r => {
+                      const student = students.find(s => s.id === r.studentId);
+                      const score = r.responses.filter(res => res).length;
+                      return (
+                        <tr key={r.id} className="hover:bg-blue-500/5 transition-all group">
+                          <td className="p-2.5">
+                            <p className="font-black text-slate-800 uppercase tracking-tighter">{student?.name}</p>
+                            <p className="text-[9px] text-blue-500 uppercase font-black tracking-widest mt-0.5">{student?.className}</p>
+                          </td>
+                          <td className="p-2.5 text-slate-500 font-bold">{r.date}</td>
+                          <td className="p-2.5">
+                            <div className="flex items-center gap-2">
+                              <div className="w-24 h-1.5 bg-slate-50 rounded-full overflow-hidden border border-slate-200">
+                                <div className="h-full bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.5)]" style={{ width: `${(score/currentQuestions.length)*100}%` }} />
+                              </div>
+                              <span className="text-[10px] font-black text-slate-800">{score}/{currentQuestions.length}</span>
                             </div>
-                            <span className="text-[10px] font-black text-slate-800">{score}/{currentQuestions.length}</span>
-                          </div>
-                        </td>
-                        <td className="p-2.5 text-right flex items-center justify-end gap-1.5">
-                          <button onClick={() => setSelectedAkpdDetail(r)} className="p-1.5 bg-slate-100 border border-slate-200 hover:bg-blue-900/20 rounded-lg text-blue-400 transition-all shadow-sm">
-                            <Info className="w-3 h-3" />
-                          </button>
-                          <button onClick={() => onDeleteAkpd(r.id)} className="p-1.5 bg-slate-100 border border-slate-200 hover:bg-rose-900/20 rounded-lg text-rose-500 transition-all shadow-sm">
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                          </td>
+                          <td className="p-2.5 text-right flex items-center justify-end gap-1.5">
+                            <button onClick={() => setSelectedAkpdDetail(r)} className="p-1.5 bg-slate-100 border border-slate-200 hover:bg-blue-900/20 rounded-lg text-blue-400 transition-all shadow-sm">
+                              <Info className="w-3 h-3" />
+                            </button>
+                            <button onClick={() => onDeleteAkpd(r.id)} className="p-1.5 bg-slate-100 border border-slate-200 hover:bg-rose-900/20 rounded-lg text-rose-500 transition-all shadow-sm">
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
+
+            <Pagination 
+              currentPage={akpdCurrentPage}
+              totalPages={akpdTotalPages}
+              onPageChange={setAkpdCurrentPage}
+              totalItems={sortedAkpdResponses.length}
+              itemsPerPage={15}
+            />
           </div>
         </div>
       ) : activeTab === 'analysis' ? (

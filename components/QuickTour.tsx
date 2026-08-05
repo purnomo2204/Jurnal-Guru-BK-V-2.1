@@ -18,7 +18,7 @@ export const QuickTour: React.FC<QuickTourProps> = ({ isOpen, onClose, onNavigat
 
   const tourSteps = [
     {
-      title: 'Selamat Datang di Jurnal Guru BK Pro! 🌟',
+      title: 'Selamat Datang di RUANG DIGITAL BK! 🌟',
       subtitle: 'Portal Administrasi Digital Masa Kini',
       icon: <Sparkles className="w-10 h-10 text-yellow-500 animate-pulse" />,
       color: 'bg-yellow-50',

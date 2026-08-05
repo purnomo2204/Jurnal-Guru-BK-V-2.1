@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { ViewMode, Student, ReportAndMutation, TeacherData, SubjectGrades } from '../types';
+import Pagination from './Pagination';
 import { ArrowLeft, ClipboardList, Search, Trash2, Edit2, Save, X, FileText, GraduationCap, MoveHorizontal, Share2, User, BookOpen } from 'lucide-react';
 import FormActions from './FormActions';
 
@@ -177,13 +178,27 @@ const ReportAndMutationManagement: React.FC<ReportAndMutationManagementProps> = 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const [currentPage, setCurrentPage] = useState(1);
+
   const filteredData = useMemo(() => {
     return reportAndMutations.filter(rm => {
       const student = students.find(s => s.id === rm.studentId);
       return student?.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
              student?.className.toLowerCase().includes(searchTerm.toLowerCase());
-    });
+    }).sort((a, b) => (b.mutationDate || b.id).localeCompare(a.mutationDate || a.id));
   }, [reportAndMutations, students, searchTerm]);
+
+  const itemsPerPage = 15;
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm]);
+
+  const paginatedData = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredData.slice(start, start + itemsPerPage);
+  }, [filteredData, currentPage]);
 
   return (
     <div className="max-w-6xl mx-auto space-y-10 pb-20 animate-fade-in text-left">
@@ -224,7 +239,7 @@ const ReportAndMutationManagement: React.FC<ReportAndMutationManagementProps> = 
         {/* Top Section: Student Selection */}
         <div className="mb-6 p-4 bg-white/60 rounded-xl border border-slate-200">
           <h3 className="text-sm font-black text-slate-800 uppercase flex items-center gap-2 mb-4" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-            <User className="w-4 h-4 text-blue-500" /> <span className="text-blue-500 italic">PILIH SISWA</span>
+            <User className="w-4 h-4 text-blue-500" /> <span className="text-blue-500 italic">NAMA SISWA</span>
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
@@ -413,12 +428,12 @@ const ReportAndMutationManagement: React.FC<ReportAndMutationManagementProps> = 
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {filteredData.length === 0 ? (
+              {paginatedData.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="p-6 text-center text-slate-500 text-xs italic">Belum ada data.</td>
                 </tr>
               ) : (
-                filteredData.map(item => {
+                paginatedData.map(item => {
                   const student = students.find(s => s.id === item.studentId);
                   return (
                     <tr key={item.id} className="hover:bg-white/5 transition-colors group">
@@ -465,6 +480,16 @@ const ReportAndMutationManagement: React.FC<ReportAndMutationManagementProps> = 
               )}
             </tbody>
           </table>
+        </div>
+
+        <div className="p-4 border-t border-slate-100">
+          <Pagination 
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+            totalItems={filteredData.length}
+            itemsPerPage={15}
+          />
         </div>
       </div>
       )}

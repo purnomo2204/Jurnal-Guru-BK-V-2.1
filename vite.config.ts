@@ -17,27 +17,27 @@ export default defineConfig(({ mode }) => {
         tailwindcss(),
         VitePWA({
           registerType: 'autoUpdate',
-          includeAssets: ['pwa-icon.svg'],
+          includeAssets: ['pwa-icon.svg', 'pwa-192x192.svg', 'pwa-512x512.svg', 'apple-touch-icon.svg', 'favicon.svg'],
           manifest: {
-            name: 'Guru BK Pro',
-            short_name: 'Guru BK',
-            description: 'Aplikasi Manajemen Bimbingan dan Konseling',
-            theme_color: '#4f46e5',
-            background_color: '#ffffff',
+            name: 'RUANG DIGITAL BK',
+            short_name: 'DIGITAL BK',
+            description: 'Aplikasi Manajemen Bimbingan dan Konseling Modern',
+            theme_color: '#0f172a',
+            background_color: '#0f172a',
             display: 'standalone',
             icons: [
               {
-                src: 'pwa-icon.svg',
+                src: 'pwa-192x192.svg',
                 sizes: '192x192',
                 type: 'image/svg+xml'
               },
               {
-                src: 'pwa-icon.svg',
+                src: 'pwa-512x512.svg',
                 sizes: '512x512',
                 type: 'image/svg+xml'
               },
               {
-                src: 'pwa-icon.svg',
+                src: 'pwa-512x512.svg',
                 sizes: '512x512',
                 type: 'image/svg+xml',
                 purpose: 'any maskable'

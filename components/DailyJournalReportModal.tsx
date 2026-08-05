@@ -1,7 +1,9 @@
 import React, { useState, useRef } from 'react';
 import { DailyJournal, TeacherData } from '../types';
-import { X, Download, Edit, Eye, Save, Printer } from 'lucide-react';
+import { X, Download, Edit, Eye, Save, Printer, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import html2pdf from 'html2pdf.js';
+
+const ITEMS_PER_PAGE = 15;
 
 interface DailyJournalReportModalProps {
   journals: DailyJournal[];
@@ -11,15 +13,28 @@ interface DailyJournalReportModalProps {
 
 const DailyJournalReportModal: React.FC<DailyJournalReportModalProps> = ({ journals, teacherData, onClose }) => {
   const [viewMode, setViewMode] = useState<'PREVIEW' | 'EDIT'>('PREVIEW');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [isExporting, setIsExporting] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
+
+  const totalItems = journals.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE));
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedJournals = journals.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE);
+  const displayJournals = isExporting ? journals : paginatedJournals;
+
+  const startIndex = totalItems === 0 ? 0 : (safePage - 1) * ITEMS_PER_PAGE + 1;
+  const endIndex = Math.min(safePage * ITEMS_PER_PAGE, totalItems);
 
   const [kopSurat, setKopSurat] = useState({
     instansi: teacherData.govOrFoundation || 'PEMERINTAH PROVINSI JAWA TIMUR',
     dinas: teacherData.deptOrFoundation || 'DINAS PENDIDIKAN',
     sekolah: teacherData.school || 'SMA NEGERI 1 CONTOH',
     alamat: teacherData.schoolAddress || 'Jl. Pendidikan No. 1, Kota Contoh, Kode Pos 12345',
-    kontak: teacherData.phone ? `Telp: ${teacherData.phone}` : '(0123) 456789 | Email: info@sman1contoh.sch.id',
-    website: 'Website: www.sman1contoh.sch.id'
+    telp: teacherData.schoolPhone || '',
+    website: teacherData.schoolWebsite || '',
+    email: teacherData.schoolEmail || ''
   });
 
   const [tandaTangan, setTandaTangan] = useState({
@@ -34,42 +49,58 @@ const DailyJournalReportModal: React.FC<DailyJournalReportModalProps> = ({ journ
 
   const handleDownload = () => {
     if (!reportRef.current) return;
+    setIsExporting(true);
     
-    const element = reportRef.current;
-    
-    const opt = {
-      margin:       [20, 30, 30, 20] as [number, number, number, number], // Top, Left, Bottom, Right in mm
-      filename:     'Laporan_Jurnal_Harian_BK.pdf',
-      image:        { type: 'jpeg' as const, quality: 0.98 },
-      html2canvas:  { 
-        scale: 2, 
-        useCORS: true,
-        letterRendering: true,
-        onclone: (document: Document) => {
-          const styles = document.querySelectorAll('style');
-          styles.forEach(s => {
-            if (s.innerHTML.includes('oklch')) {
-              s.innerHTML = s.innerHTML.replace(/oklch\([^)]+\)/g, 'inherit');
-            }
-          });
-        }
-      },
-      jsPDF:        { unit: 'mm', format: 'legal', orientation: 'landscape' as const }
-    };
+    setTimeout(() => {
+      if (!reportRef.current) {
+        setIsExporting(false);
+        return;
+      }
+      const element = reportRef.current;
+      const opt = {
+        margin:       [20, 30, 30, 20] as [number, number, number, number],
+        filename:     'Laporan_Jurnal_Harian_BK.pdf',
+        image:        { type: 'jpeg' as const, quality: 0.98 },
+        html2canvas:  { 
+          scale: 2, 
+          useCORS: true,
+          letterRendering: true,
+          onclone: (document: Document) => {
+            const styles = document.querySelectorAll('style');
+            styles.forEach(s => {
+              if (s.innerHTML.includes('oklch')) {
+                s.innerHTML = s.innerHTML.replace(/oklch\([^)]+\)/g, 'inherit');
+              }
+            });
+          }
+        },
+        jsPDF:        { unit: 'mm', format: 'legal', orientation: 'landscape' as const }
+      };
 
-    html2pdf().set(opt).from(element).save();
+      html2pdf().set(opt).from(element).save().then(() => {
+        setIsExporting(false);
+      }).catch(() => {
+        setIsExporting(false);
+      });
+    }, 150);
   };
 
   const handlePrint = () => {
     if (!reportRef.current) return;
-    
-    const printContent = reportRef.current.innerHTML;
-    const originalContent = document.body.innerHTML;
-    
-    document.body.innerHTML = printContent;
-    window.print();
-    document.body.innerHTML = originalContent;
-    window.location.reload(); // Reload to restore React state properly
+    setIsExporting(true);
+
+    setTimeout(() => {
+      if (reportRef.current) {
+        const printContent = reportRef.current.innerHTML;
+        const originalContent = document.body.innerHTML;
+        document.body.innerHTML = printContent;
+        window.print();
+        document.body.innerHTML = originalContent;
+        window.location.reload();
+      } else {
+        setIsExporting(false);
+      }
+    }, 150);
   };
 
   return (
@@ -135,12 +166,16 @@ const DailyJournalReportModal: React.FC<DailyJournalReportModalProps> = ({ journ
                     <input type="text" value={kopSurat.alamat} onChange={e => setKopSurat({...kopSurat, alamat: e.target.value})} className="w-full p-2 text-xs border border-slate-200 rounded-lg focus:ring-1 focus:ring-blue-500 outline-none" />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase">Kontak</label>
-                    <input type="text" value={kopSurat.kontak} onChange={e => setKopSurat({...kopSurat, kontak: e.target.value})} className="w-full p-2 text-xs border border-slate-200 rounded-lg focus:ring-1 focus:ring-blue-500 outline-none" />
+                    <label className="text-[10px] font-bold text-slate-500 uppercase">Telp</label>
+                    <input type="text" value={kopSurat.telp} onChange={e => setKopSurat({...kopSurat, telp: e.target.value})} className="w-full p-2 text-xs border border-slate-200 rounded-lg focus:ring-1 focus:ring-blue-500 outline-none" />
                   </div>
                   <div className="space-y-1">
                     <label className="text-[10px] font-bold text-slate-500 uppercase">Website</label>
                     <input type="text" value={kopSurat.website} onChange={e => setKopSurat({...kopSurat, website: e.target.value})} className="w-full p-2 text-xs border border-slate-200 rounded-lg focus:ring-1 focus:ring-blue-500 outline-none" />
+                  </div>
+                  <div className="space-y-1 md:col-span-2">
+                    <label className="text-[10px] font-bold text-slate-500 uppercase">Email</label>
+                    <input type="email" value={kopSurat.email} onChange={e => setKopSurat({...kopSurat, email: e.target.value})} className="w-full p-2 text-xs border border-slate-200 rounded-lg focus:ring-1 focus:ring-blue-500 outline-none" />
                   </div>
                 </div>
               </div>
@@ -217,14 +252,23 @@ const DailyJournalReportModal: React.FC<DailyJournalReportModalProps> = ({ journ
                 }}
               >
                 {/* Kop Surat */}
-                <div className="flex items-center justify-center border-b-4 border-double border-black pb-4 mb-6">
-                  <div className="text-center">
+                <div className="flex items-center justify-between border-b-4 border-double border-black pb-4 mb-6 px-4">
+                  <div className="w-24 shrink-0 flex justify-start">
+                    {teacherData.logoGov && <img src={teacherData.logoGov} className="w-20 h-20 object-contain" alt="Logo Pemda" />}
+                  </div>
+                  <div className="flex-1 text-center px-2">
                     <h1 className="text-lg font-bold uppercase leading-tight">{kopSurat.instansi}</h1>
                     <h2 className="text-xl font-bold uppercase leading-tight">{kopSurat.dinas}</h2>
                     <h3 className="text-2xl font-black uppercase tracking-wider leading-tight mt-1">{kopSurat.sekolah}</h3>
                     <p className="text-sm mt-1">{kopSurat.alamat}</p>
-                    <p className="text-sm">{kopSurat.kontak}</p>
-                    <p className="text-sm">{kopSurat.website}</p>
+                    <p className="text-sm">
+                      {kopSurat.telp ? `Telp: ${kopSurat.telp} ` : ''}
+                      {kopSurat.website ? `| Web: ${kopSurat.website} ` : ''}
+                      {kopSurat.email ? `| Email: ${kopSurat.email}` : ''}
+                    </p>
+                  </div>
+                  <div className="w-24 shrink-0 flex justify-end">
+                    {teacherData.logoSchool && <img src={teacherData.logoSchool} className="w-20 h-20 object-contain" alt="Logo Sekolah" />}
                   </div>
                 </div>
 
@@ -248,25 +292,28 @@ const DailyJournalReportModal: React.FC<DailyJournalReportModalProps> = ({ journ
                     </tr>
                   </thead>
                   <tbody>
-                    {journals.length === 0 ? (
+                    {displayJournals.length === 0 ? (
                       <tr>
                         <td colSpan={8} className="border-2 border-black p-4 text-center italic text-gray-500">
                           Tidak ada data jurnal harian.
                         </td>
                       </tr>
                     ) : (
-                      journals.map((journal, index) => (
-                        <tr key={journal.id}>
-                          <td className="border-2 border-black p-2 text-center">{index + 1}</td>
-                          <td className="border-2 border-black p-2">{journal.day}, {journal.date}</td>
-                          <td className="border-2 border-black p-2 text-center">{journal.time}</td>
-                          <td className="border-2 border-black p-2 text-center">{journal.activityType}</td>
-                          <td className="border-2 border-black p-2">{journal.activityName}</td>
-                          <td className="border-2 border-black p-2">{journal.place}</td>
-                          <td className="border-2 border-black p-2">{journal.description}</td>
-                          <td className="border-2 border-black p-2 text-center">{journal.status}</td>
-                        </tr>
-                      ))
+                      displayJournals.map((journal, index) => {
+                        const realIndex = isExporting ? index + 1 : (safePage - 1) * ITEMS_PER_PAGE + index + 1;
+                        return (
+                          <tr key={journal.id}>
+                            <td className="border-2 border-black p-2 text-center">{realIndex}</td>
+                            <td className="border-2 border-black p-2">{journal.day}, {journal.date}</td>
+                            <td className="border-2 border-black p-2 text-center">{journal.time}</td>
+                            <td className="border-2 border-black p-2 text-center">{journal.activityType}</td>
+                            <td className="border-2 border-black p-2">{journal.activityName}</td>
+                            <td className="border-2 border-black p-2">{journal.place}</td>
+                            <td className="border-2 border-black p-2">{journal.description}</td>
+                            <td className="border-2 border-black p-2 text-center">{journal.status}</td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -287,6 +334,97 @@ const DailyJournalReportModal: React.FC<DailyJournalReportModalProps> = ({ journ
                 </div>
 
               </div>
+
+              {/* Pagination Bar for Preview */}
+              {viewMode === 'PREVIEW' && totalItems > 0 && (
+                <div className="px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 font-sans">
+                  <div className="flex items-center gap-2 text-[11px] font-bold text-slate-500">
+                    <span>
+                      Menampilkan <strong className="text-slate-800">{startIndex}</strong> - <strong className="text-slate-800">{endIndex}</strong> dari <strong className="text-blue-600">{totalItems}</strong> data
+                    </span>
+                    {totalPages > 1 && (
+                      <span className="bg-slate-200/80 text-slate-700 text-[10px] px-2 py-0.5 rounded-full font-black">
+                        Halaman {safePage} dari {totalPages}
+                      </span>
+                    )}
+                  </div>
+
+                  {totalPages > 1 && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => setCurrentPage(1)}
+                        disabled={safePage === 1}
+                        className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-slate-600 shadow-sm"
+                        title="Halaman Pertama"
+                      >
+                        <ChevronsLeft className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                        disabled={safePage === 1}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-slate-700 font-bold text-[11px] flex items-center gap-1 shadow-sm"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        <span>Kembali</span>
+                      </button>
+
+                      {/* Page number buttons */}
+                      <div className="flex items-center gap-1 mx-1">
+                        {Array.from({ length: totalPages }, (_, i) => i + 1)
+                          .filter(p => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
+                          .reduce<(number | string)[]>((acc, page, idx, array) => {
+                            if (idx > 0 && (page as number) - (array[idx - 1] as number) > 1) {
+                              acc.push('...');
+                            }
+                            acc.push(page);
+                            return acc;
+                          }, [])
+                          .map((item, idx) => {
+                            if (item === '...') {
+                              return (
+                                <span key={`dots-${idx}`} className="px-1 text-slate-400 text-xs font-bold">
+                                  ...
+                                </span>
+                              );
+                            }
+                            const pageNum = item as number;
+                            const isActive = pageNum === safePage;
+                            return (
+                              <button
+                                key={pageNum}
+                                onClick={() => setCurrentPage(pageNum)}
+                                className={`min-w-[28px] h-7 px-2 rounded-lg text-[11px] font-black transition-all ${
+                                  isActive
+                                    ? 'bg-blue-600 text-white shadow-md shadow-blue-200 scale-105'
+                                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                                }`}
+                              >
+                                {pageNum}
+                              </button>
+                            );
+                          })}
+                      </div>
+
+                      <button
+                        onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                        disabled={safePage === totalPages}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-slate-700 font-bold text-[11px] flex items-center gap-1 shadow-sm"
+                      >
+                        <span>Lanjut</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => setCurrentPage(totalPages)}
+                        disabled={safePage === totalPages}
+                        className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-slate-600 shadow-sm"
+                        title="Halaman Terakhir"
+                      >
+                        <ChevronsRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
           

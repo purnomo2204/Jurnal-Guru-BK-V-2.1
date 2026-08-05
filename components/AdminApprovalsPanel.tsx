@@ -1,12 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Firestore, collection, onSnapshot, doc, setDoc, deleteDoc, query, orderBy, where, getDocs, updateDoc } from 'firebase/firestore';
 import { 
   Check, X, Trash2, Clock, ShieldCheck, 
   Sparkles, AlertCircle, RefreshCw, User, Award, ArrowUpCircle, Database,
-  FileText, History, UserCog, Search, Phone, ExternalLink, Users
+  FileText, History, UserCog, Search, Phone, ExternalLink, Users,
+  ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Filter
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Auth } from 'firebase/auth';
+
+const ITEMS_PER_PAGE = 10;
 
 interface AdminApprovalsPanelProps {
   db: Firestore | null;
@@ -49,12 +52,68 @@ export const AdminApprovalsPanel: React.FC<AdminApprovalsPanelProps> = ({ db, au
   const [userToDelete, setUserToDelete] = useState<{uid: string, name: string} | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [isStandardAccountEnabled, setIsStandardAccountEnabled] = useState<boolean>(true);
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'trial' | 'rejected'>('all');
+  const [currentPage, setCurrentPage] = useState(1);
 
-  const recordAuditLog = async (action: string, target: BKUser | { displayName?: string, nama?: string, email?: string }, details?: string) => {
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter]);
+
+  const filteredUsers = useMemo(() => {
+    return users.filter(user => {
+      const name = (user.nama || user.displayName || '').toLowerCase();
+      const email = (user.email || '').toLowerCase();
+      const school = (user.sekolah || '').toLowerCase();
+      const id = (user.guruId || '').toLowerCase();
+      const matchesSearch = !searchTerm || 
+        name.includes(searchTerm.toLowerCase()) || 
+        email.includes(searchTerm.toLowerCase()) ||
+        school.includes(searchTerm.toLowerCase()) ||
+        id.includes(searchTerm.toLowerCase());
+
+      const matchesStatus = statusFilter === 'all' || 
+        (statusFilter === 'pending' && (!user.status || user.status === 'pending')) ||
+        user.status === statusFilter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [users, searchTerm, statusFilter]);
+
+  const totalItems = filteredUsers.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE));
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedUsers = useMemo(() => {
+    const start = (safePage - 1) * ITEMS_PER_PAGE;
+    return filteredUsers.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredUsers, safePage]);
+
+  const startIndex = totalItems === 0 ? 0 : (safePage - 1) * ITEMS_PER_PAGE + 1;
+  const endIndex = Math.min(safePage * ITEMS_PER_PAGE, totalItems);
+
+  useEffect(() => {
+    if (!db) return;
+    const configDocRef = doc(db, "system_config", "registration_config");
+    const unsubscribe = onSnapshot(configDocRef, (snap) => {
+      if (snap.exists()) {
+        setIsStandardAccountEnabled(snap.data().isStandardAccountEnabled !== false);
+      } else {
+        setIsStandardAccountEnabled(true);
+      }
+    }, (error) => {
+      console.error("Error listening registration config:", error);
+    });
+    return () => unsubscribe();
+  }, [db]);
+
+  const recordAuditLog = async (action: string, target: BKUser | { displayName?: string, name?: string, nama?: string, email?: string }, details?: string) => {
     if (!db || !auth?.currentUser) return;
     try {
       const logRef = doc(collection(db, "audit_logs"));
-      const targetName = (target as any).nama || (target as any).displayName || "Unknown";
+      const targetName = (target as any).nama || (target as any).name || (target as any).displayName || "Unknown";
       const targetEmail = (target as any).email || "Unknown";
       
       await setDoc(logRef, {
@@ -67,6 +126,25 @@ export const AdminApprovalsPanel: React.FC<AdminApprovalsPanelProps> = ({ db, au
       });
     } catch (e) {
       console.error("Failed to record audit log:", e);
+    }
+  };
+
+  const handleToggleRegistrationConfig = async () => {
+    if (!db) return;
+    setSavingConfig(true);
+    try {
+      const docRef = doc(db, "system_config", "registration_config");
+      const newValue = !isStandardAccountEnabled;
+      await setDoc(docRef, { isStandardAccountEnabled: newValue }, { merge: true });
+      
+      await recordAuditLog('TOGGLE_CONFIG', { displayName: 'Sistem Registrasi', email: 'config' }, `Mode Akun Standar diubah menjadi: ${newValue ? 'AKTIF' : 'NONAKTIF'}`);
+      
+      toast.success(`Sistem Pendaftaran Akun Standar berhasil ${newValue ? 'Diaktifkan' : 'Dinonaktifkan'}.`);
+    } catch (e: any) {
+      console.error(e);
+      toast.error("Gagal menyimpan konfigurasi pendaftaran: " + e.message);
+    } finally {
+      setSavingConfig(false);
     }
   };
 
@@ -311,6 +389,51 @@ export const AdminApprovalsPanel: React.FC<AdminApprovalsPanelProps> = ({ db, au
         </div>
       </div>
 
+      {/* Configuration Card Mode Registrasi */}
+      <div className="bg-gradient-to-r from-slate-900 to-indigo-950 text-white rounded-2xl p-5 border border-slate-800 shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-5 animate-fade-in mb-2 mt-2">
+        <div className="space-y-1.5 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 bg-blue-500/10 text-blue-400 border border-blue-500/20 rounded-full text-[8px] font-black uppercase tracking-wider">
+              Kontrol Pendaftaran
+            </span>
+            <span className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider ${
+              isStandardAccountEnabled ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 animate-pulse' : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+            }`}>
+              {isStandardAccountEnabled ? 'Akun Standar: Aktif' : 'Akun Standar: Nonaktif'}
+            </span>
+          </div>
+          <h3 className="text-sm font-black uppercase tracking-wider text-white">
+            Metode Registrasi Akun Baru
+          </h3>
+          <p className="text-[11.5px] text-slate-300 leading-relaxed font-normal">
+            Di 'DAFTAR AKUN STANDAR' ini Anda dapat mengaktifkan atau menonaktifkan registrasi Akun Standar. Jika <strong>dinonaktifkan</strong>, calon pengguna baru akan diarahkan secara otomatis untuk mendaftar mode <strong>Uji Coba</strong> sehingga mereka bisa langsung menggunakan aplikasi tanpa persetujuan Admin.
+          </p>
+        </div>
+        <div className="shrink-0 flex items-center gap-2 self-end md:self-center">
+          <button
+            onClick={handleToggleRegistrationConfig}
+            disabled={savingConfig}
+            className={`px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 transition-all shadow-md active:scale-95 ${
+              isStandardAccountEnabled
+                ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-600/10'
+                : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/10'
+            }`}
+          >
+            {savingConfig ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            ) : isStandardAccountEnabled ? (
+              <>
+                <X className="w-3.5 h-3.5" /> Nonaktifkan Akun Standar
+              </>
+            ) : (
+              <>
+                <Check className="w-3.5 h-3.5" /> Aktifkan Akun Standar
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
       <div className="flex justify-between items-center pt-2">
         <div className="flex items-center gap-3">
           <h2 className="text-sm font-black text-slate-900 uppercase tracking-widest">Persetujuan Akun & Workspace</h2>
@@ -338,6 +461,53 @@ export const AdminApprovalsPanel: React.FC<AdminApprovalsPanelProps> = ({ db, au
           </button>
         </div>
       </div>
+
+      {/* SEARCH AND FILTER BAR */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Cari pendaftar (nama, email, sekolah, ID)..."
+            className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+          />
+          {searchTerm && (
+            <button 
+              onClick={() => setSearchTerm('')} 
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
+          <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1 mr-1 shrink-0">
+            <Filter className="w-3 h-3" /> Status:
+          </span>
+          {[
+            { id: 'all', label: 'Semua' },
+            { id: 'pending', label: 'Menunggu' },
+            { id: 'approved', label: 'Aktif' },
+            { id: 'trial', label: 'Uji Coba' },
+            { id: 'rejected', label: 'Ditolak' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setStatusFilter(tab.id as any)}
+              className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer ${
+                statusFilter === tab.id
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm bg-white">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
@@ -350,15 +520,17 @@ export const AdminApprovalsPanel: React.FC<AdminApprovalsPanelProps> = ({ db, au
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-            {users.length === 0 ? (
+            {filteredUsers.length === 0 ? (
               <tr>
                 <td colSpan={5} className="p-10 text-center">
                   <User className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Belum Ada Pedaftar Terdeteksi</p>
+                  <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+                    {searchTerm || statusFilter !== 'all' ? 'Tidak Ada Data Pendaftar Sesuai Filter' : 'Belum Ada Pendaftar Terdeteksi'}
+                  </p>
                 </td>
               </tr>
             ) : (
-              users.map((user) => {
+              paginatedUsers.map((user) => {
                 const trialRemaining = getTrialDays(user);
                 return (
                   <tr key={user.uid} className="hover:bg-slate-50/50 transition-colors">
@@ -366,7 +538,7 @@ export const AdminApprovalsPanel: React.FC<AdminApprovalsPanelProps> = ({ db, au
                     <td className="p-4">
                       <div className="flex items-center gap-3">
                         <img 
-                          src={user.photoURL || '/logo_dutatama.svg'} 
+                          src={user.photoURL || '/logo_dutatama.png'} 
                           alt={user.displayName} 
                           className="w-9 h-9 rounded-full object-cover border border-slate-200 bg-slate-100"
                           referrerPolicy="no-referrer"
@@ -381,20 +553,24 @@ export const AdminApprovalsPanel: React.FC<AdminApprovalsPanelProps> = ({ db, au
                     {/* CURRENT STATUS BADGE */}
                     <td className="p-4">
                       {user.status === 'approved' ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-100 rounded-full text-[9px] font-extrabold uppercase">
-                          <Check className="w-3 h-3" /> Aktif Penuh
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-800 border-[2px] border-emerald-300/80 rounded-full text-[9px] font-black uppercase tracking-wider shadow-sm shadow-emerald-500/5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                          <Check className="w-3 h-3 text-emerald-600" /> Aktif Penuh
                         </span>
                       ) : user.status === 'trial' ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-sky-50 text-sky-700 border border-sky-100 rounded-full text-[9px] font-extrabold uppercase">
-                          <Clock className="w-3 h-3" /> Uji Coba
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-800 border-[2px] border-amber-300/80 rounded-full text-[9px] font-black uppercase tracking-wider shadow-sm shadow-amber-500/5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                          <Clock className="w-3 h-3 text-amber-600" /> Uji Coba
                         </span>
                       ) : user.status === 'rejected' ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-rose-50 text-rose-700 border border-rose-100 rounded-full text-[9px] font-extrabold uppercase">
-                          <X className="w-3 h-3" /> Ditolak
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 text-rose-800 border-[2px] border-rose-300/80 rounded-full text-[9px] font-black uppercase tracking-wider shadow-xs">
+                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                          <X className="w-3 h-3 text-rose-600" /> Ditolak
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-100 rounded-full text-[9px] font-extrabold uppercase animate-pulse">
-                          <AlertCircle className="w-3 h-3" /> Menunggu Persetujuan
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-700 border-[2px] border-slate-300 rounded-full text-[9px] font-black uppercase tracking-wider shadow-xs animate-pulse">
+                          <span className="w-1.5 h-1.5 rounded-full bg-slate-500 animate-pulse"></span>
+                          <AlertCircle className="w-3 h-3 text-slate-500" /> Menunggu Persetujuan
                         </span>
                       )}
                     </td>
@@ -504,6 +680,97 @@ export const AdminApprovalsPanel: React.FC<AdminApprovalsPanelProps> = ({ db, au
             )}
           </tbody>
         </table>
+
+        {/* PAGINATION BAR */}
+        {totalItems > 0 && (
+          <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 font-medium">
+            <div className="flex items-center gap-2 text-[11px] font-bold text-slate-500">
+              <span>
+                Menampilkan <strong className="text-slate-800">{startIndex}</strong> - <strong className="text-slate-800">{endIndex}</strong> dari <strong className="text-blue-600">{totalItems}</strong> data
+              </span>
+              {totalPages > 1 && (
+                <span className="bg-slate-200/80 text-slate-700 text-[10px] px-2 py-0.5 rounded-full font-black">
+                  Halaman {safePage} dari {totalPages}
+                </span>
+              )}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => setCurrentPage(1)}
+                  disabled={safePage === 1}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-slate-600 shadow-sm cursor-pointer"
+                  title="Halaman Pertama"
+                >
+                  <ChevronsLeft className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  disabled={safePage === 1}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-slate-700 font-bold text-[11px] flex items-center gap-1 shadow-sm cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Kembali</span>
+                </button>
+
+                {/* Page number buttons */}
+                <div className="flex items-center gap-1 mx-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .filter(p => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
+                    .reduce<(number | string)[]>((acc, page, idx, array) => {
+                      if (idx > 0 && (page as number) - (array[idx - 1] as number) > 1) {
+                        acc.push('...');
+                      }
+                      acc.push(page);
+                      return acc;
+                    }, [])
+                    .map((item, idx) => {
+                      if (item === '...') {
+                        return (
+                          <span key={`dots-${idx}`} className="px-1 text-slate-400 text-xs font-bold">
+                            ...
+                          </span>
+                        );
+                      }
+                      const pageNum = item as number;
+                      const isActive = pageNum === safePage;
+                      return (
+                        <button
+                          key={pageNum}
+                          onClick={() => setCurrentPage(pageNum)}
+                          className={`min-w-[28px] h-7 px-2 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-blue-600 text-white shadow-md shadow-blue-200 scale-105'
+                              : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      );
+                    })}
+                </div>
+
+                <button
+                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                  disabled={safePage === totalPages}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-slate-700 font-bold text-[11px] flex items-center gap-1 shadow-sm cursor-pointer"
+                >
+                  <span>Lanjut</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => setCurrentPage(totalPages)}
+                  disabled={safePage === totalPages}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-slate-600 shadow-sm cursor-pointer"
+                  title="Halaman Terakhir"
+                >
+                  <ChevronsRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* DETAIL MODAL */}

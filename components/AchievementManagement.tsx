@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { ViewMode, Achievement, Scholarship, TeacherData, Student, EconomicallyDisadvantagedStudent } from '../types';
+import Pagination from './Pagination';
 import { 
   Plus, Search, Calendar, Clock, Edit, Trash2, 
   X, Save, ClipboardList, Info, ArrowLeft, 
@@ -94,6 +95,8 @@ const AchievementManagement: React.FC<AchievementManagementProps> = ({
     return Array.from(cls).sort();
   }, [students, economicallyDisadvantagedStudents]);
 
+  const [currentPage, setCurrentPage] = useState(1);
+
   const filteredAchievements = useMemo(() => {
     return achievements.filter(a => {
       const student = students.find(s => s.id === a.studentId);
@@ -108,8 +111,20 @@ const AchievementManagement: React.FC<AchievementManagementProps> = ({
       const matchesClass = selectedClasses.length === 0 || selectedClasses.includes(studentClass);
       
       return matchesSearch && matchesClass;
-    });
+    }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   }, [achievements, students, searchQuery, selectedClasses]);
+
+  const itemsPerPage = 15;
+  const totalPages = Math.max(1, Math.ceil(filteredAchievements.length / itemsPerPage));
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedClasses, activeTab]);
+
+  const paginatedAchievements = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredAchievements.slice(start, start + itemsPerPage);
+  }, [filteredAchievements, currentPage]);
 
   const filteredScholarships = useMemo(() => {
     return scholarships.filter(s => {
@@ -888,34 +903,44 @@ const AchievementManagement: React.FC<AchievementManagementProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {[...filteredAchievements].sort((a, b) => {
-                    const nameA = students.find(s => s.id === a.studentId)?.name || '';
-                    const nameB = students.find(s => s.id === b.studentId)?.name || '';
-                    return nameA.localeCompare(nameB);
-                  }).map(a => {
-                    const student = students.find(s => s.id === a.studentId);
-                    return (
-                      <tr key={a.id} className="border-b border-slate-200 hover:bg-white/5 transition-colors">
-                        <td className="p-2 text-xs font-bold text-slate-800">{student?.name || '-'}</td>
-                        <td className="p-2 text-xs text-slate-500">{student?.className || '-'}</td>
-                        <td className="p-2 text-[10px] text-slate-500">{a.date || '-'}</td>
-                        <td className="p-2 text-[10px] text-slate-500">{a.academicYear || '-'}</td>
-                        <td className="p-2 text-xs font-bold text-yellow-500">{a.achievementType}</td>
-                        <td className="p-2 text-xs text-slate-600">{a.achievement}</td>
-                        <td className="p-2 text-xs text-slate-500 capitalize">{a.level}</td>
-                        <td className="p-2 text-xs">
-                          <div className="flex gap-1">
-                            <button onClick={() => setPreviewAchievement(a)} title="Lihat Detail" className="p-1 bg-white border border-slate-200 hover:bg-yellow-500/10 rounded text-yellow-500 transition-all"><Eye className="w-3 h-3" /></button>
-                            <button onClick={() => startEdit(a)} title="Edit" className="p-1 bg-white border border-slate-200 hover:bg-indigo-500/10 rounded text-indigo-400 transition-all"><Edit className="w-3 h-3" /></button>
-                            <button onClick={() => { onDelete(a.id); toast.success("Catatan prestasi berhasil dihapus"); }} title="Hapus" className="p-1 bg-rose-900/20 border border-rose-500/20 hover:bg-rose-900/40 rounded text-rose-500 transition-all"><Trash2 className="w-3 h-3" /></button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {paginatedAchievements.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="p-6 text-center text-slate-500 italic text-xs">Belum ada data prestasi.</td>
+                    </tr>
+                  ) : (
+                    paginatedAchievements.map(a => {
+                      const student = students.find(s => s.id === a.studentId);
+                      return (
+                        <tr key={a.id} className="border-b border-slate-200 hover:bg-white/5 transition-colors">
+                          <td className="p-2 text-xs font-bold text-slate-800">{student?.name || '-'}</td>
+                          <td className="p-2 text-xs text-slate-500">{student?.className || '-'}</td>
+                          <td className="p-2 text-[10px] text-slate-500">{a.date || '-'}</td>
+                          <td className="p-2 text-[10px] text-slate-500">{a.academicYear || '-'}</td>
+                          <td className="p-2 text-xs font-bold text-yellow-500">{a.achievementType}</td>
+                          <td className="p-2 text-xs text-slate-600">{a.achievement}</td>
+                          <td className="p-2 text-xs text-slate-500 capitalize">{a.level}</td>
+                          <td className="p-2 text-xs">
+                            <div className="flex gap-1">
+                              <button onClick={() => setPreviewAchievement(a)} title="Lihat Detail" className="p-1 bg-white border border-slate-200 hover:bg-yellow-500/10 rounded text-yellow-500 transition-all"><Eye className="w-3 h-3" /></button>
+                              <button onClick={() => startEdit(a)} title="Edit" className="p-1 bg-white border border-slate-200 hover:bg-indigo-500/10 rounded text-indigo-400 transition-all"><Edit className="w-3 h-3" /></button>
+                              <button onClick={() => { onDelete(a.id); toast.success("Catatan prestasi berhasil dihapus"); }} title="Hapus" className="p-1 bg-rose-900/20 border border-rose-500/20 hover:bg-rose-900/40 rounded text-rose-500 transition-all"><Trash2 className="w-3 h-3" /></button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
+
+            <Pagination 
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+              totalItems={filteredAchievements.length}
+              itemsPerPage={15}
+            />
           </div>
         </>
       ) : activeTab === 'beasiswa' ? (

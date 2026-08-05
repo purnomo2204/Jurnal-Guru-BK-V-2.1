@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { ViewMode, Student, HomeVisit, TeacherData } from '../types';
+import Pagination from './Pagination';
 import { formatAcademicTitle } from '../src/lib/nameFormatter';
 import { ArrowLeft, Plus, Trash2, Search, Home, MapPin, FileText, Save, X, Users, Edit2, Eye, Download } from 'lucide-react';
 import FormActions from './FormActions';
@@ -86,8 +87,25 @@ const HomeVisitManagement: React.FC<HomeVisitManagementProps> = ({ setView, onOp
       const matchesStudent = filterStudentId ? v.studentId === filterStudentId : true;
       const matchesStatus = filterStatus ? v.status === filterStatus : true;
       return matchesSearch && matchesDate && matchesStudent && matchesStatus;
-    }).sort((a, b) => b.date.localeCompare(a.date));
+    }).sort((a, b) => {
+      const dateTimeA = `${a.date}T${a.startTime || '00:00'}`;
+      const dateTimeB = `${b.date}T${b.startTime || '00:00'}`;
+      return dateTimeB.localeCompare(dateTimeA);
+    });
   }, [visits, students, searchTerm, filterDate, filterStudentId, filterStatus]);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
+  const totalPages = Math.max(1, Math.ceil(filteredVisits.length / itemsPerPage));
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, filterDate, filterStudentId, filterStatus]);
+
+  const paginatedVisits = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredVisits.slice(start, start + itemsPerPage);
+  }, [filteredVisits, currentPage]);
 
   const generateRecapReport = async () => {
     if (filteredVisits.length === 0) {
@@ -508,16 +526,16 @@ const HomeVisitManagement: React.FC<HomeVisitManagementProps> = ({ setView, onOp
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {filteredVisits.length === 0 ? (
+              {paginatedVisits.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="p-12 text-center text-slate-500 font-medium italic text-xs">Belum ada data home visit.</td>
                 </tr>
               ) : (
-                filteredVisits.map((visit, idx) => {
+                paginatedVisits.map((visit, idx) => {
                   const student = students.find(s => s.id === visit.studentId);
                   return (
                     <tr key={visit.id} className="hover:bg-white/5 transition-colors group">
-                      <td className="p-3 text-[10px] font-bold text-slate-500">{idx + 1}</td>
+                      <td className="p-3 text-[10px] font-bold text-slate-500">{(currentPage - 1) * 15 + idx + 1}</td>
                       <td className="p-3">
                         <div className="text-[10px] font-bold text-slate-800">{visit.date}</div>
                         <div className="text-[8px] text-slate-500">{visit.startTime} - {visit.endTime}</div>
@@ -557,6 +575,16 @@ const HomeVisitManagement: React.FC<HomeVisitManagementProps> = ({ setView, onOp
               )}
             </tbody>
           </table>
+        </div>
+
+        <div className="p-4 border-t border-slate-100">
+          <Pagination 
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+            totalItems={filteredVisits.length}
+            itemsPerPage={15}
+          />
         </div>
       </div>
 
@@ -604,7 +632,12 @@ const HomeVisitManagement: React.FC<HomeVisitManagementProps> = ({ setView, onOp
                     <h1 className="text-xl font-bold uppercase tracking-wide">{teacherData.govOrFoundation || 'PEMERINTAH DAERAH'}</h1>
                     <h2 className="text-xl font-bold uppercase tracking-wide">{teacherData.deptOrFoundation || 'DINAS PENDIDIKAN'}</h2>
                     <h3 className="text-2xl font-black uppercase tracking-widest">{teacherData.school || 'NAMA SEKOLAH'}</h3>
-                    <p className="text-sm">{teacherData.schoolAddress || 'Alamat Lengkap Sekolah'}</p>
+                    <p className="text-sm">
+                      {teacherData.schoolAddress || 'Alamat Lengkap Sekolah'}
+                      {teacherData.schoolPhone ? ` | Telp: ${teacherData.schoolPhone}` : ''}
+                      {teacherData.schoolWebsite ? ` | Web: ${teacherData.schoolWebsite}` : ''}
+                      {teacherData.schoolEmail ? ` | Email: ${teacherData.schoolEmail}` : ''}
+                    </p>
                   </div>
                   {teacherData.logoSchool ? (
                     <img src={teacherData.logoSchool} alt="Logo Sekolah" className="w-24 h-24 object-contain" />
@@ -703,7 +736,12 @@ const HomeVisitManagement: React.FC<HomeVisitManagementProps> = ({ setView, onOp
                     <h1 className="text-lg font-bold uppercase leading-tight">{teacherData.govOrFoundation?.trim() || 'PEMERINTAH KOTA / YAYASAN'}</h1>
                     <h2 className="text-base font-bold uppercase leading-tight">{teacherData.deptOrFoundation?.trim() || 'DINAS PENDIDIKAN'}</h2>
                     <h3 className="text-xl font-black uppercase leading-tight tracking-tighter">{teacherData.school?.trim() || 'NAMA SEKOLAH'}</h3>
-                    <p className="text-[10px] italic mt-1 leading-tight">{teacherData.schoolAddress?.trim() || 'Alamat Lengkap Sekolah'}</p>
+                    <p className="text-[10px] italic mt-1 leading-tight">
+                      {teacherData.schoolAddress?.trim() || 'Alamat Lengkap Sekolah'}
+                      {teacherData.schoolPhone ? ` | Telp: ${teacherData.schoolPhone}` : ''}
+                      {teacherData.schoolWebsite ? ` | Web: ${teacherData.schoolWebsite}` : ''}
+                      {teacherData.schoolEmail ? ` | Email: ${teacherData.schoolEmail}` : ''}
+                    </p>
                   </div>
                   {teacherData.logoSchool ? (
                     <img src={teacherData.logoSchool} alt="Logo Sekolah" className="w-20 h-20 object-contain" />

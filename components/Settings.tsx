@@ -385,7 +385,7 @@ function doGet(e) {
     <div className="max-w-4xl mx-auto space-y-5 pb-10 animate-fade-in text-left">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 px-4">
         <div>
-          <p className="label-luxe text-blue-500 text-[6px] mb-0.5">JURNAL GURU BK • KONTROL PANEL</p>
+          <p className="label-luxe text-blue-500 text-[6px] mb-0.5">RUANG DIGITAL BK • KONTROL PANEL</p>
           <h2 className="text-2xl font-black text-slate-800 tracking-tighter uppercase leading-none">Pusat <span className="text-slate-500 font-light lowercase italic">Pengaturan</span></h2>
         </div>
         <div className="flex gap-2">
@@ -647,6 +647,35 @@ function doGet(e) {
                     {errors.schoolAddress && <p className="text-[7px] text-rose-500 font-bold">{errors.schoolAddress}</p>}
                   </div>
 
+                  <div className="space-y-1 text-left">
+                    <label className="text-[7px] font-black text-slate-500 uppercase tracking-widest block">Nomor Telp Sekolah</label>
+                    <input 
+                      value={teacherForm.schoolPhone || ''} 
+                      onChange={e => setTeacherForm({...teacherForm, schoolPhone: e.target.value})} 
+                      className="w-full input-cyber rounded-lg p-2 text-[10px] font-bold outline-none focus:border-blue-500/50 transition-all" 
+                    />
+                  </div>
+
+                  <div className="space-y-1 text-left">
+                    <label className="text-[7px] font-black text-slate-500 uppercase tracking-widest block">Website Sekolah</label>
+                    <input 
+                      value={teacherForm.schoolWebsite || ''} 
+                      onChange={e => setTeacherForm({...teacherForm, schoolWebsite: e.target.value})} 
+                      className="w-full input-cyber rounded-lg p-2 text-[10px] font-bold outline-none focus:border-blue-500/50 transition-all" 
+                      placeholder="https://..."
+                    />
+                  </div>
+
+                  <div className="space-y-1 text-left md:col-span-2">
+                    <label className="text-[7px] font-black text-slate-500 uppercase tracking-widest block">Email Sekolah</label>
+                    <input 
+                      type="email"
+                      value={teacherForm.schoolEmail || ''} 
+                      onChange={e => setTeacherForm({...teacherForm, schoolEmail: e.target.value})} 
+                      className="w-full input-cyber rounded-lg p-2 text-[10px] font-bold outline-none focus:border-blue-500/50 transition-all" 
+                    />
+                  </div>
+
                   <div className="md:col-span-2 space-y-1 text-left">
                     <label className="text-[7px] font-black text-slate-500 uppercase tracking-widest block">Link Google Form (Integrasi Data)</label>
                     <input 
@@ -685,7 +714,7 @@ function doGet(e) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-[8px] font-black text-slate-500 uppercase tracking-widest">Pemerintah Kota / Yayasan</label>
-                <input value={teacherForm.govOrFoundation || ''} onChange={e => setTeacherForm({...teacherForm, govOrFoundation: e.target.value})} className="w-full input-cyber rounded-xl p-2.5 text-xs font-bold outline-none focus:border-indigo-500/50" placeholder="Contoh: Pemerintah Kota Magelang" />
+                <input value={teacherForm.govOrFoundation || ''} onChange={e => setTeacherForm({...teacherForm, govOrFoundation: e.target.value})} className="w-full input-cyber rounded-xl p-2.5 text-xs font-bold outline-none focus:border-indigo-500/50" placeholder="Contoh: Pemerintah Kota / Yayasan" />
               </div>
               <div className="space-y-1.5">
                 <label className="text-[8px] font-black text-slate-500 uppercase tracking-widest">Dinas / Instansi Atas</label>

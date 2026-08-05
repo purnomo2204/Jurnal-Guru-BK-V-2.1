@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { ViewMode, Student, TDA, TeacherData } from '../types';
+import Pagination from './Pagination';
 import { 
   ArrowLeft, Plus, Trash2, Edit, Download, Upload, FileSpreadsheet, 
   FileText, Search, Filter, UserCheck, BookOpen, Brain, Heart, 
@@ -36,6 +37,7 @@ const TdaInput: React.FC<TdaInputProps> = ({
     learningStyle: '',
     personalityType: '',
     multipleIntelligences: '',
+    iq: '',
     talentInterest: '',
     careerKey: ''
   });
@@ -49,12 +51,26 @@ const TdaInput: React.FC<TdaInputProps> = ({
     return students.filter(s => s.className === inputClassFilter);
   }, [students, inputClassFilter]);
 
+  const [currentPage, setCurrentPage] = useState(1);
+
   const filteredTdaRecords = useMemo(() => {
     return tdaRecords.filter(r => 
       r.studentName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       r.className.toLowerCase().includes(searchTerm.toLowerCase())
     ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [tdaRecords, searchTerm]);
+
+  const itemsPerPage = 15;
+  const totalPages = Math.max(1, Math.ceil(filteredTdaRecords.length / itemsPerPage));
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm]);
+
+  const paginatedTdaRecords = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredTdaRecords.slice(start, start + itemsPerPage);
+  }, [filteredTdaRecords, currentPage]);
 
   const handleStudentChange = (studentId: string) => {
     const student = students.find(s => s.id === studentId);
@@ -102,6 +118,7 @@ const TdaInput: React.FC<TdaInputProps> = ({
       learningStyle: '',
       personalityType: '',
       multipleIntelligences: '',
+      iq: '',
       talentInterest: '',
       careerKey: ''
     });
@@ -116,13 +133,13 @@ const TdaInput: React.FC<TdaInputProps> = ({
 
   const downloadTemplate = () => {
     const template = [
-      ['NISN', 'Nama Siswa', 'Kelas', 'Wali Kelas', 'Gaya Belajar', 'Kepribadian', 'Kecerdasan Majemuk', 'Bakat Minat', 'Kunci Karier'],
-      ['0012345678', 'Contoh Nama', 'X-A', 'Nama Wali Kelas', 'Visual', 'INTJ', 'Logis-Matematis', 'Seni', 'Investigative']
+      ['NISN', 'Nama Siswa', 'Kelas', 'Wali Kelas', 'Gaya Belajar', 'Kepribadian', 'Kecerdasan Majemuk', 'IQ', 'Bakat Minat', 'Kunci Karier'],
+      ['0012345678', 'Contoh Nama', 'X-A', 'Nama Wali Kelas', 'Visual', 'INTJ', 'Logis-Matematis', '110-120 (Tinggi)', 'Seni', 'Investigative']
     ];
     const ws = XLSX.utils.aoa_to_sheet(template);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Template TDA");
-    XLSX.writeFile(wb, "Template_TDA.xlsx");
+    XLSX.utils.book_append_sheet(wb, ws, "Template TES DIAGNOSTIK AWAL");
+    XLSX.writeFile(wb, "Template_TES_DIAGNOSTIK_AWAL.xlsx");
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -150,6 +167,7 @@ const TdaInput: React.FC<TdaInputProps> = ({
             learningStyle: row['Gaya Belajar'] || '',
             personalityType: row['Kepribadian'] || '',
             multipleIntelligences: row['Kecerdasan Majemuk'] || '',
+            iq: row['IQ'] || row['iq'] || '',
             talentInterest: row['Bakat Minat'] || '',
             careerKey: row['Kunci Karier'] || '',
             date: new Date().toISOString().split('T')[0]
@@ -158,7 +176,7 @@ const TdaInput: React.FC<TdaInputProps> = ({
           importedCount++;
         }
       });
-      alert(`Berhasil mengimpor ${importedCount} data TDA.`);
+      alert(`Berhasil mengimpor ${importedCount} data TES DIAGNOSTIK AWAL.`);
     };
     reader.readAsBinaryString(file);
   };
@@ -169,7 +187,7 @@ const TdaInput: React.FC<TdaInputProps> = ({
         properties: {},
         children: [
           new Paragraph({
-            text: "DOKUMENTASI TES DIAGNOSTIK AWAL (TDA)",
+            text: "DOKUMENTASI TES DIAGNOSTIK AWAL",
             heading: HeadingLevel.HEADING_1,
             alignment: AlignmentType.CENTER,
           }),
@@ -183,6 +201,7 @@ const TdaInput: React.FC<TdaInputProps> = ({
               new TableRow({ children: [new TableCell({ children: [new Paragraph("Tipe Gaya Belajar")] }), new TableCell({ children: [new Paragraph(record.learningStyle)] })] }),
               new TableRow({ children: [new TableCell({ children: [new Paragraph("Tipe Kepribadian")] }), new TableCell({ children: [new Paragraph(record.personalityType)] })] }),
               new TableRow({ children: [new TableCell({ children: [new Paragraph("Kecerdasan Majemuk")] }), new TableCell({ children: [new Paragraph(record.multipleIntelligences)] })] }),
+              new TableRow({ children: [new TableCell({ children: [new Paragraph("IQ")] }), new TableCell({ children: [new Paragraph(record.iq || '-')] })] }),
               new TableRow({ children: [new TableCell({ children: [new Paragraph("Bakat Minat")] }), new TableCell({ children: [new Paragraph(record.talentInterest)] })] }),
               new TableRow({ children: [new TableCell({ children: [new Paragraph("Kunci Karier")] }), new TableCell({ children: [new Paragraph(record.careerKey)] })] }),
             ],
@@ -192,7 +211,7 @@ const TdaInput: React.FC<TdaInputProps> = ({
     });
 
     const blob = await Packer.toBlob(doc);
-    saveAs(blob, `TDA_${record.studentName}.docx`);
+    saveAs(blob, `TES_DIAGNOSTIK_AWAL_${record.studentName}.docx`);
   };
 
   return (
@@ -217,7 +236,7 @@ const TdaInput: React.FC<TdaInputProps> = ({
         <div className="lg:col-span-1">
           <div className="glass-card p-4 rounded-2xl border border-white shadow-lg space-y-3">
             <h3 className="text-sm font-black text-slate-900 uppercase tracking-tighter flex items-center gap-2">
-              <Brain className="w-4 h-4 text-blue-600" /> {editingId ? 'Edit' : 'Input'} TDA
+              <Brain className="w-4 h-4 text-blue-600" /> {editingId ? 'Edit' : 'Input'} TES DIAGNOSTIK AWAL
             </h3>
             
             <form onSubmit={handleSubmit} className="space-y-2">
@@ -281,15 +300,27 @@ const TdaInput: React.FC<TdaInputProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-0.5">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Kecerdasan Majemuk</label>
-                <input 
-                  type="text" 
-                  value={formData.multipleIntelligences || ''} 
-                  onChange={e => setFormData({...formData, multipleIntelligences: e.target.value})}
-                  className="w-full p-2 text-xs input-cyber rounded-lg outline-none"
-                  placeholder="e.g. Logis"
-                />
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-0.5">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Kecerdasan Majemuk</label>
+                  <input 
+                    type="text" 
+                    value={formData.multipleIntelligences || ''} 
+                    onChange={e => setFormData({...formData, multipleIntelligences: e.target.value})}
+                    className="w-full p-2 text-xs input-cyber rounded-lg outline-none"
+                    placeholder="e.g. Logis"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">IQ</label>
+                  <input 
+                    type="text" 
+                    value={formData.iq || ''} 
+                    onChange={e => setFormData({...formData, iq: e.target.value})}
+                    className="w-full p-2 text-xs input-cyber rounded-lg outline-none"
+                    placeholder="e.g. 110-120"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
@@ -334,7 +365,7 @@ const TdaInput: React.FC<TdaInputProps> = ({
           <div className="glass-card rounded-2xl border border-white shadow-lg overflow-hidden flex flex-col h-full">
             <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
               <h3 className="text-sm font-black text-slate-900 uppercase tracking-tighter flex items-center gap-2">
-                <FileText className="w-4 h-4 text-blue-600" /> Preview Data TDA
+                <FileText className="w-4 h-4 text-blue-600" /> Preview Data TES DIAGNOSTIK AWAL
               </h3>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -356,16 +387,17 @@ const TdaInput: React.FC<TdaInputProps> = ({
                     <th className="px-3 py-2">Gaya Belajar</th>
                     <th className="px-3 py-2">Kepribadian</th>
                     <th className="px-3 py-2">Kecerdasan</th>
+                    <th className="px-3 py-2">IQ</th>
                     <th className="px-3 py-2 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
-                  {filteredTdaRecords.length === 0 ? (
+                  {paginatedTdaRecords.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-3 py-8 text-center text-slate-400 italic text-[10px]">Belum ada data TDA.</td>
+                      <td colSpan={6} className="px-3 py-8 text-center text-slate-400 italic text-[10px]">Belum ada data TES DIAGNOSTIK AWAL.</td>
                     </tr>
                   ) : (
-                    filteredTdaRecords.map(record => (
+                    paginatedTdaRecords.map(record => (
                       <tr key={record.id} className="hover:bg-blue-50/30 transition-colors group">
                         <td className="px-3 py-2">
                           <div className="text-[10px] font-black text-slate-800">{record.studentName}</div>
@@ -374,6 +406,7 @@ const TdaInput: React.FC<TdaInputProps> = ({
                         <td className="px-3 py-2 text-[9px] font-medium text-slate-600">{record.learningStyle || '-'}</td>
                         <td className="px-3 py-2 text-[9px] font-medium text-slate-600">{record.personalityType || '-'}</td>
                         <td className="px-3 py-2 text-[9px] font-medium text-slate-600">{record.multipleIntelligences || '-'}</td>
+                        <td className="px-3 py-2 text-[9px] font-medium text-slate-600">{record.iq || '-'}</td>
                         <td className="px-3 py-2 text-right space-x-0.5">
                           <button onClick={() => downloadDocx(record)} className="p-1 text-blue-600 hover:bg-blue-50 rounded-md transition-colors" title="Download">
                             <Download className="w-3 h-3" />
@@ -381,7 +414,7 @@ const TdaInput: React.FC<TdaInputProps> = ({
                           <button onClick={() => startEdit(record)} className="p-1 text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors" title="Edit">
                             <Edit className="w-3 h-3" />
                           </button>
-                          <button onClick={() => { if(confirm('Hapus data TDA ini?')) onDelete(record.id); }} className="p-1 text-rose-600 hover:bg-rose-50 rounded-md transition-colors" title="Hapus">
+                          <button onClick={() => { if(confirm('Hapus data TES DIAGNOSTIK AWAL ini?')) onDelete(record.id); }} className="p-1 text-rose-600 hover:bg-rose-50 rounded-md transition-colors" title="Hapus">
                             <Trash2 className="w-3 h-3" />
                           </button>
                         </td>
@@ -390,6 +423,16 @@ const TdaInput: React.FC<TdaInputProps> = ({
                   )}
                 </tbody>
               </table>
+            </div>
+
+            <div className="px-4 pb-4">
+              <Pagination 
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+                totalItems={filteredTdaRecords.length}
+                itemsPerPage={15}
+              />
             </div>
           </div>
         </div>

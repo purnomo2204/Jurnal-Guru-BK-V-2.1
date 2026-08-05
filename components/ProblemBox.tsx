@@ -119,7 +119,7 @@ const ProblemBox: React.FC<ProblemBoxProps> = ({
       `*Tanggal:* ${newReport.consultationDate || '-'}%0A` +
       `*Jam:* ${newReport.consultationTime || '-'}%0A` +
       `*Tempat:* ${newReport.consultationPlace || '-'}%0A%0A` +
-      `_Laporan dikirim melalui Aplikasi Jurnal Guru BK_`;
+      `_Laporan dikirim melalui Aplikasi RUANG DIGITAL BK_`;
 
     let waNumber = teacherWa.replace(/[^0-9]/g, '') || '';
     

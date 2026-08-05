@@ -33,14 +33,22 @@ const StrategyReports: React.FC<StrategyReportsProps> = ({
   const [reportConsultation, setReportConsultation] = useState('Semua Konsultasi');
 
   const strategyLogs = useMemo(() => {
+    let filtered: CounselingLog[] = [];
     if (strategyName === 'Konsultasi') {
-      let filtered = logs.filter(l => ['Konsultasi dengan Wali Kelas', 'Konsultasi dengan Guru', 'Konsultasi dengan Orang Tua / Wali'].includes(l.type));
+      filtered = logs.filter(l => ['Konsultasi dengan Wali Kelas', 'Konsultasi dengan Guru', 'Konsultasi dengan Orang Tua / Wali'].includes(l.type));
       if (consultationFilter !== 'Semua Konsultasi') {
         filtered = filtered.filter(l => l.type === consultationFilter);
       }
-      return filtered;
+    } else {
+      filtered = logs.filter(l => l.type === strategyName);
     }
-    return logs.filter(l => l.type === strategyName);
+    
+    // Sort descending by date and time
+    return [...filtered].sort((a, b) => {
+      const dateTimeA = `${a.date}T${a.startTime || '00:00'}`;
+      const dateTimeB = `${b.date}T${b.startTime || '00:00'}`;
+      return dateTimeB.localeCompare(dateTimeA);
+    });
   }, [logs, strategyName, consultationFilter]);
 
   const uniqueClasses = useMemo(() => 
@@ -57,7 +65,7 @@ const StrategyReports: React.FC<StrategyReportsProps> = ({
   }, [strategyLogs, searchQuery, classFilter]);
 
   const reportFilteredLogs = useMemo(() => {
-    return logs.filter(l => {
+    const filtered = logs.filter(l => {
       // Strategy filter
       if (strategyName === 'Konsultasi') {
         if (!['Konsultasi dengan Wali Kelas', 'Konsultasi dengan Guru', 'Konsultasi dengan Orang Tua / Wali'].includes(l.type)) return false;
@@ -78,6 +86,13 @@ const StrategyReports: React.FC<StrategyReportsProps> = ({
         matchesSemester = semester === reportSemester;
       }
       return matchesSemester;
+    });
+
+    // Sort descending by date and time
+    return [...filtered].sort((a, b) => {
+      const dateTimeA = `${a.date}T${a.startTime || '00:00'}`;
+      const dateTimeB = `${b.date}T${b.startTime || '00:00'}`;
+      return dateTimeB.localeCompare(dateTimeA);
     });
   }, [logs, strategyName, reportClass, reportSemester, reportConsultation]);
 
@@ -331,7 +346,7 @@ const StrategyReports: React.FC<StrategyReportsProps> = ({
                         ['Konsultasi', 'Konseling Individu'].includes(strategyName) ? 'Bidang Bimbingan' : 
                         'TOPIK/ TEMA'}
                      </th>
-                     <th className="p-2">{['Konsultasi', 'Referal', 'Konseling Individu', 'Home Visit', 'Bimbingan Kelompok', 'Konseling Kelompok'].includes(strategyName) ? 'URAIAN KEGIATAN' : 'Hasil yang Dicapai'}</th>
+                     <th className="p-2">{['Konsultasi', 'Referal', 'Konseling Individu', 'Home Visit'].includes(strategyName) ? 'URAIAN KEGIATAN' : 'Hasil yang Dicapai'}</th>
                      <th className="p-2 text-right">Aksi</th>
                   </tr>
                </thead>
@@ -364,14 +379,18 @@ const StrategyReports: React.FC<StrategyReportsProps> = ({
                               {l.purpose && <div className="text-[7px] text-blue-400 font-black italic mb-0.5">Tujuan: {l.purpose}</div>}
                             </>
                           )}
-                          {!['Konsultasi', 'Konseling Individu', 'Referal', 'Home Visit', 'Bimbingan Kelompok', 'Konseling Kelompok'].includes(strategyName) && (
-                            <div className="text-[9px] text-slate-500 font-medium italic leading-relaxed line-clamp-2 max-w-[150px]">{l.result}</div>
-                          )}
                        </td>
                        <td className="p-2">
-                          <div className="text-[10px] font-bold text-emerald-500 leading-relaxed max-w-[150px] flex items-start gap-1">
-                             <ChevronRight className="w-2.5 h-2.5 shrink-0 mt-0.5 opacity-50" /> 
-                             {['Konsultasi', 'Konseling Individu', 'Referal', 'Home Visit', 'Bimbingan Kelompok', 'Konseling Kelompok'].includes(strategyName) ? l.result : l.followUp}
+                          <div className="text-[10px] font-bold text-slate-700 leading-relaxed max-w-[180px]">
+                             <div className="flex items-start gap-1 text-emerald-600 font-bold">
+                                <ChevronRight className="w-2.5 h-2.5 shrink-0 mt-0.5 opacity-60" /> 
+                                <span>{l.result || '-'}</span>
+                             </div>
+                             {l.followUp && (
+                                <div className="text-[8px] text-slate-500 font-medium italic mt-0.5 pl-3 border-l-2 border-slate-200">
+                                   Tindak Lanjut: {l.followUp}
+                                </div>
+                             )}
                           </div>
                        </td>
                        <td className="p-2 text-right">
@@ -487,7 +506,12 @@ const StrategyReports: React.FC<StrategyReportsProps> = ({
             <h1 className="text-sm font-bold uppercase">{teacherData.govOrFoundation?.trim() || "PEMERINTAH DAERAH"}</h1>
             <h1 className="text-sm font-bold uppercase">{teacherData.deptOrFoundation?.trim() || "DINAS PENDIDIKAN"}</h1>
             <h2 className="text-base font-bold uppercase">{teacherData.school?.trim() || "NAMA SEKOLAH"}</h2>
-            <p className="text-[8px] italic">{teacherData.schoolAddress?.trim() || "Alamat Lengkap Sekolah"}</p>
+            <p className="text-[8px] italic">
+              {teacherData.schoolAddress?.trim() || "Alamat Lengkap Sekolah"}
+              {teacherData.schoolPhone ? ` | Telp: ${teacherData.schoolPhone}` : ''}
+              {teacherData.schoolWebsite ? ` | Web: ${teacherData.schoolWebsite}` : ''}
+              {teacherData.schoolEmail ? ` | Email: ${teacherData.schoolEmail}` : ''}
+            </p>
           </div>
           <div className="w-16 shrink-0">
              {teacherData.logoSchool && <img src={teacherData.logoSchool} className="w-full h-16 object-contain" alt="Logo Sekolah" />}

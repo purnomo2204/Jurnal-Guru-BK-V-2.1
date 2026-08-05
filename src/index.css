@@ -195,6 +195,10 @@
     --card-border: rgba(255, 255, 255, 0.5);
   }
 
+  button {
+    @apply cursor-pointer;
+  }
+
   .standard, body.standard {
     --bg-main: #f8fafc;
     --text-main: #1e3a8a;

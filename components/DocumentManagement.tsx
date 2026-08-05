@@ -343,7 +343,7 @@ const DocumentManagement: React.FC<DocumentManagementProps> = ({ setView, showNo
           </div>
         ) : filteredDocs.length > 0 ? (
           <div className="space-y-6">
-            {['PROGRAM BK', 'RPLBK', 'LKPD', 'MATERI', 'TDA', 'TES PSIKOLOGI', 'SERTIFIKAT', 'SK', 'DOKUMEN KEPEGAWAIAN', 'LAINNYA'].map(category => {
+            {['PROGRAM BK', 'RPLBK', 'LKPD', 'MATERI', 'TES DIAGNOSTIK AWAL', 'TES PSIKOLOGI', 'SERTIFIKAT', 'SK', 'DOKUMEN KEPEGAWAIAN', 'LAINNYA'].map(category => {
               const categoryDocs = filteredDocs.filter(doc => (doc.category || 'LAINNYA') === category);
               if (categoryDocs.length === 0) return null;
               
@@ -509,7 +509,7 @@ const DocumentManagement: React.FC<DocumentManagementProps> = ({ setView, showNo
                   onChange={(e) => setFormCategory(e.target.value as StoredDocument['category'])}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-amber-500/20 transition-all"
                 >
-                  {['PROGRAM BK', 'RPLBK', 'LKPD', 'MATERI', 'TDA', 'TES PSIKOLOGI', 'SERTIFIKAT', 'SK', 'DOKUMEN KEPEGAWAIAN', 'LAINNYA'].map(cat => (
+                  {['PROGRAM BK', 'RPLBK', 'LKPD', 'MATERI', 'TES DIAGNOSTIK AWAL', 'TES PSIKOLOGI', 'SERTIFIKAT', 'SK', 'DOKUMEN KEPEGAWAIAN', 'LAINNYA'].map(cat => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
                 </select>
@@ -580,7 +580,7 @@ const DocumentManagement: React.FC<DocumentManagementProps> = ({ setView, showNo
                   onChange={(e) => setFormCategory(e.target.value as StoredDocument['category'])}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-sky-500/20 transition-all"
                 >
-                  {['PROGRAM BK', 'RPLBK', 'LKPD', 'MATERI', 'TDA', 'TES PSIKOLOGI', 'SERTIFIKAT', 'SK', 'DOKUMEN KEPEGAWAIAN', 'LAINNYA'].map(cat => (
+                  {['PROGRAM BK', 'RPLBK', 'LKPD', 'MATERI', 'TES DIAGNOSTIK AWAL', 'TES PSIKOLOGI', 'SERTIFIKAT', 'SK', 'DOKUMEN KEPEGAWAIAN', 'LAINNYA'].map(cat => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
                 </select>

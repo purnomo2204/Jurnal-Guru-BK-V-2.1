@@ -168,7 +168,7 @@ const menuItems: Record<string, MenuItem[]> = {
   'Input Data': [
     { title: 'Database Siswa', desc: 'Manajemen data profil bimbingan.', icon: <Users/>, view: ViewMode.STUDENT_LIST, color: 'cyan' },
     { title: 'AKPD', desc: 'Analisa Kebutuhan Peserta Didik.', icon: <ClipboardList/>, view: ViewMode.NEED_ASSESSMENT, color: 'teal' },
-    { title: 'TDA', desc: 'Dokumentasi Tes Diagnostik Awal.', icon: <ClipboardList/>, view: ViewMode.TDA_INPUT, color: 'purple' },
+    { title: 'TES DIAGNOSTIK AWAL', desc: 'Dokumentasi Tes Diagnostik Awal.', icon: <ClipboardList/>, view: ViewMode.TDA_INPUT, color: 'purple' },
     { title: 'Absensi Siswa', desc: 'Kelola absensi harian siswa.', icon: <FileCheck/>, view: ViewMode.ATTENDANCE_MANAGEMENT, color: 'orange' },
     { title: 'Prestasi, Beasiswa & Siswa Tidak Mampu', desc: 'Dokumentasikan pencapaian, beasiswa, dan data siswa tidak mampu.', icon: <Sparkles/>, view: ViewMode.ACHIEVEMENT_MANAGEMENT, color: 'yellow' },
     { title: 'Catatan Anekdot', desc: 'Dokumentasi insiden & penanganan.', icon: <ClipboardList/>, view: ViewMode.ANECDOTAL_RECORD_DATA, color: 'pink' },
@@ -754,128 +754,6 @@ const Dashboard: React.FC<DashboardProps> = ({
 
         {category === 'Dashboard' && (
           <div className="space-y-8">
-            {/* Quick Journal Entry */}
-            <div className="glass-card p-6 rounded-3xl border border-white/50 shadow-xl overflow-hidden relative group">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-sky-500/5 rounded-full -mr-16 -mt-16 blur-3xl group-hover:bg-sky-500/10 transition-colors"></div>
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-sky-500/10 flex items-center justify-center border border-sky-100">
-                    <BookOpen className="w-5 h-5 text-sky-600" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest" style={{ fontFamily: 'Orbitron, sans-serif' }}>AKSES CEPAT JURNAL HARIAN</h3>
-                    <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Input cepat kegiatan harian & absensi</p>
-                  </div>
-                </div>
-                <button 
-                  onClick={() => setIsQuickJournalVisible(!isQuickJournalVisible)}
-                  className="p-2 hover:bg-slate-100 rounded-xl transition-colors text-slate-400 hover:text-sky-500"
-                  title={isQuickJournalVisible ? "Sembunyikan" : "Tampilkan"}
-                >
-                  {isQuickJournalVisible ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-                </button>
-              </div>
-
-              {isQuickJournalVisible && (
-                <form onSubmit={handleQuickJournalSubmit} className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Kegiatan</label>
-                    <input
-                      type="text"
-                      value={quickJournal.activityName}
-                      onChange={e => setQuickJournal({ ...quickJournal, activityName: e.target.value })}
-                      placeholder="Nama kegiatan..."
-                      className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-sky-500/20 transition-all"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Tempat</label>
-                    <input
-                      type="text"
-                      value={quickJournal.place}
-                      onChange={e => setQuickJournal({ ...quickJournal, place: e.target.value })}
-                      placeholder="Lokasi..."
-                      className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-sky-500/20 transition-all"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Filter Kelas</label>
-                    <select
-                      value={selectedClassForQuickJournal}
-                      onChange={e => {
-                        setSelectedClassForQuickJournal(e.target.value);
-                        setQuickJournal(prev => ({ ...prev, studentId: '' }));
-                      }}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-sky-500/20 transition-all"
-                    >
-                      <option value="ALL">Semua Kelas</option>
-                      {classes.map(c => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Pilih Siswa (Opsional)</label>
-                    <select
-                      value={quickJournal.studentId}
-                      onChange={e => setQuickJournal({ ...quickJournal, studentId: e.target.value })}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-sky-500/20 transition-all"
-                    >
-                      <option value="">Pilih Siswa...</option>
-                      {filteredStudentsForQuickJournal.sort((a, b) => a.name.localeCompare(b.name)).map(s => (
-                        <option key={s.id} value={s.id}>{s.name} ({s.className})</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-                  <div className="space-y-1 md:col-span-1">
-                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Deskripsi Kegiatan</label>
-                    <input
-                      type="text"
-                      value={quickJournal.description}
-                      onChange={e => setQuickJournal({ ...quickJournal, description: e.target.value })}
-                      placeholder="Detail kegiatan..."
-                      className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-sky-500/20 transition-all"
-                    />
-                  </div>
-                  <div className="space-y-1 md:col-span-1">
-                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Catatan / Observasi</label>
-                    <input
-                      type="text"
-                      value={quickJournal.note}
-                      onChange={e => setQuickJournal({ ...quickJournal, note: e.target.value })}
-                      placeholder="Catatan singkat..."
-                      className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-sky-500/20 transition-all"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Status Absensi</label>
-                    <select
-                      value={quickJournal.attendanceStatus}
-                      onChange={e => setQuickJournal({ ...quickJournal, attendanceStatus: e.target.value as any })}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-sky-500/20 transition-all"
-                      disabled={!quickJournal.studentId}
-                    >
-                      <option value="Hadir">Hadir</option>
-                      <option value="Sakit">Sakit</option>
-                      <option value="Ijin">Izin</option>
-                      <option value="Alpa">Alpa</option>
-                    </select>
-                  </div>
-                  <button
-                    type="submit"
-                    className="bg-sky-500 hover:bg-sky-600 text-white font-black text-[10px] uppercase tracking-widest py-2.5 px-6 rounded-xl shadow-lg shadow-sky-500/20 transition-all active:scale-95 flex items-center justify-center gap-2"
-                  >
-                    <CheckCircle className="w-4 h-4" /> Simpan Jurnal
-                  </button>
-                </div>
-              </form>
-            )}
-            </div>
-
             {/* Classical Guidance Reminder */}
             <div className="space-y-4">
               <div className="flex items-center justify-between px-1">

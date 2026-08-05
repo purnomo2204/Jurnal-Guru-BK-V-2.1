@@ -488,7 +488,13 @@ const StudentDataReport: React.FC<StudentDataReportProps> = ({
                     <h1 className="text-xs font-bold uppercase leading-tight text-black font-serif">{teacherData.govOrFoundation?.trim() || "PEMERINTAH DAERAH"}</h1>
                     <h1 className="text-xs font-bold uppercase leading-tight text-black font-serif">{teacherData.deptOrFoundation?.trim() || "DINAS PENDIDIKAN"}</h1>
                     <h2 className="text-sm font-bold uppercase leading-tight text-black font-serif">{teacherData.school?.trim() || "NAMA SEKOLAH"}</h2>
-                    <p className="text-[9px] italic leading-tight text-black font-serif">{teacherData.schoolAddress?.trim() || "Alamat Lengkap Sekolah"}</p>
+                    <p className="text-[9px] italic leading-tight text-black font-serif">
+                      {teacherData.schoolAddress?.trim() || "Alamat Lengkap Sekolah"}
+                      {teacherData.schoolPhone ? ` | Telp: ${teacherData.schoolPhone}` : ''}
+                      {teacherData.schoolWebsite ? ` | Web: ${teacherData.schoolWebsite}` : ''}
+                      {teacherData.schoolEmail ? ` | Email: ${teacherData.schoolEmail}` : ''}
+                    </p>
+
                   </div>
                   <div className="w-24 shrink-0">
                     {teacherData.logoSchool && <img src={teacherData.logoSchool} className="w-full h-16 object-contain" alt="Logo Sekolah" />}

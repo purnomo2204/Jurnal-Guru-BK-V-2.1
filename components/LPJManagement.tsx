@@ -146,6 +146,10 @@ const LPJManagement: React.FC<LPJManagementProps> = ({ students, logs, academicY
   const handleDownloadDocx = () => {
     let content = `LAPORAN PERTANGGUNGJAWABAN (LPJ) LAYANAN BK\n`;
     content += `Sekolah: ${teacherData.school}\n`;
+    content += `Alamat: ${teacherData.schoolAddress || '-'}\n`;
+    content += `Telp: ${teacherData.schoolPhone || '-'}\n`;
+    content += `Website: ${teacherData.schoolWebsite || '-'}\n`;
+    content += `Email: ${teacherData.schoolEmail || '-'}\n`;
     content += `Tahun Ajaran: ${academicYear}\n`;
     content += `Semester: ${semester}\n`;
     content += `Guru BK: ${teacherData.name}\n\n`;

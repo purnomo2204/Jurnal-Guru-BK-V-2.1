@@ -1,6 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, Search, Trash2, Edit, Calendar, Clock, BookOpen, FileText } from 'lucide-react';
 import { ClassicalGuidanceSchedule, TeacherData } from '../types';
+import Pagination from './Pagination';
 
 interface ClassicalGuidanceScheduleManagementProps {
   schedules: ClassicalGuidanceSchedule[];
@@ -51,11 +52,25 @@ const ClassicalGuidanceScheduleManagement: React.FC<ClassicalGuidanceScheduleMan
       const matchesYear = s.academicYear === teacherData.academicYear;
       return matchesSearch && matchesSemester && matchesYear;
     }).sort((a, b) => {
+      if (a.date && b.date) return b.date.localeCompare(a.date);
       const dayDiff = DAYS.indexOf(a.day) - DAYS.indexOf(b.day);
       if (dayDiff !== 0) return dayDiff;
       return parseInt(a.period) - parseInt(b.period);
     });
   }, [schedules, searchTerm, filterSemester, teacherData.academicYear]);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
+  const totalPages = Math.max(1, Math.ceil(filteredSchedules.length / itemsPerPage));
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, filterSemester]);
+
+  const paginatedSchedules = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredSchedules.slice(start, start + itemsPerPage);
+  }, [filteredSchedules, currentPage]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,7 +153,7 @@ const ClassicalGuidanceScheduleManagement: React.FC<ClassicalGuidanceScheduleMan
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredSchedules.map(schedule => (
+        {paginatedSchedules.map(schedule => (
           <div key={schedule.id} className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 hover:shadow-md transition-all group relative overflow-hidden">
             <div className="absolute top-0 left-0 w-1 h-full bg-indigo-500"></div>
             <div className="flex justify-between items-center mb-3">
@@ -199,6 +214,14 @@ const ClassicalGuidanceScheduleManagement: React.FC<ClassicalGuidanceScheduleMan
           </div>
         )}
       </div>
+
+      <Pagination 
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        totalItems={filteredSchedules.length}
+        itemsPerPage={15}
+      />
 
       {isFormOpen && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">

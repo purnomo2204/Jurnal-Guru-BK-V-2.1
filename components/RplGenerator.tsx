@@ -467,7 +467,7 @@ const RplGenerator: React.FC<RplGeneratorProps> = ({
                         </div>
                       </div>
                       <div className="text-center space-y-20">
-                        <p>{teacherData.city || 'Magelang'}, {selectedRpl.date}<br/>Guru BK</p>
+                        <p>{teacherData.city || 'Nama Kota'}, {selectedRpl.date}<br/>Guru BK</p>
                         <div className="space-y-1">
                           <p className="font-bold underline">{teacherData.name || '................................................'}</p>
                           <p>NIP. {teacherData.nip || '................................................'}</p>

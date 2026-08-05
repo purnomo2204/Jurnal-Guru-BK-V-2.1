@@ -291,7 +291,7 @@ const AnnualReportDashboard: React.FC<AnnualReportDashboardProps> = ({
             </div>
           </div>
           <div className="text-center space-y-20">
-            <p>{teacherData.city || 'Magelang'}, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br/>Guru BK</p>
+            <p>{teacherData.city || 'Nama Kota'}, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br/>Guru BK</p>
             <div className="space-y-1">
               <p className="font-bold underline">{teacherData.name || '................................................'}</p>
               <p>NIP. {teacherData.nip || '................................................'}</p>

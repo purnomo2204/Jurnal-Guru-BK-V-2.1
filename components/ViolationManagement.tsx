@@ -1,6 +1,7 @@
 
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { ViewMode, Violation, TeacherData, Student } from '../types';
+import Pagination from './Pagination';
 import { 
   Plus, Search, Calendar, Clock, Edit, Trash2, 
   X, Save, ClipboardList, Info, ArrowLeft, 
@@ -62,8 +63,21 @@ const ViolationManagement: React.FC<ViolationManagementProps> = ({
       const matchesStatus = statusFilter === 'SEMUA' || v.status === statusFilter;
       
       return matchesSearch && matchesClass && matchesStudent && matchesStatus;
-    });
+    }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   }, [violations, students, searchQuery, classFilter, studentFilter, statusFilter]);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
+  const totalPages = Math.max(1, Math.ceil(filteredViolations.length / itemsPerPage));
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, classFilter, studentFilter, statusFilter]);
+
+  const paginatedViolations = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredViolations.slice(start, start + itemsPerPage);
+  }, [filteredViolations, currentPage]);
 
   const studentsInFilterClass = useMemo(() => {
     if (classFilter === 'SEMUA') return students;
@@ -372,12 +386,12 @@ const ViolationManagement: React.FC<ViolationManagementProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {filteredViolations.length === 0 ? (
+              {paginatedViolations.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="p-6 text-center text-[10px] text-slate-500 italic">Belum ada catatan kasus.</td>
                 </tr>
               ) : (
-                filteredViolations.map(v => {
+                paginatedViolations.map(v => {
                   const student = students.find(s => s.id === v.studentId);
                   return (
                     <tr key={v.id} className="hover:bg-white/5 transition-colors group">
@@ -419,6 +433,16 @@ const ViolationManagement: React.FC<ViolationManagementProps> = ({
               )}
             </tbody>
           </table>
+        </div>
+
+        <div className="p-4 border-t border-slate-100">
+          <Pagination 
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+            totalItems={filteredViolations.length}
+            itemsPerPage={15}
+          />
         </div>
       </div>
 

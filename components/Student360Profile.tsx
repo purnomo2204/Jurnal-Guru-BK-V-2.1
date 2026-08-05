@@ -348,13 +348,13 @@ const Student360Profile: React.FC<Student360ProfileProps> = ({
           >
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                <GraduationCap className="w-4 h-4 text-emerald-500" /> Profil Belajar & Bakat (TDA)
+                <GraduationCap className="w-4 h-4 text-emerald-500" /> TES DIAGNOSTIK AWAL
               </h3>
               <button 
                 onClick={() => setView(ViewMode.TDA_INPUT)}
                 className="text-[9px] font-black text-sky-600 uppercase tracking-widest hover:underline"
               >
-                Update TDA
+                Update TES DIAGNOSTIK AWAL
               </button>
             </div>
 
@@ -370,9 +370,15 @@ const Student360Profile: React.FC<Student360ProfileProps> = ({
                     <p className="text-sm font-black text-slate-700">{studentTda.personalityType}</p>
                   </div>
                 </div>
-                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                  <p className="text-[8px] font-black text-slate-400 uppercase mb-1">Kecerdasan Majemuk</p>
-                  <p className="text-sm font-black text-slate-700">{studentTda.multipleIntelligences}</p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                    <p className="text-[8px] font-black text-slate-400 uppercase mb-1">Kecerdasan Majemuk</p>
+                    <p className="text-sm font-black text-slate-700">{studentTda.multipleIntelligences || '-'}</p>
+                  </div>
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                    <p className="text-[8px] font-black text-slate-400 uppercase mb-1">IQ</p>
+                    <p className="text-sm font-black text-slate-700">{studentTda.iq || '-'}</p>
+                  </div>
                 </div>
                 <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
                   <p className="text-[8px] font-black text-slate-400 uppercase mb-1">Minat Karir</p>
@@ -382,12 +388,12 @@ const Student360Profile: React.FC<Student360ProfileProps> = ({
             ) : (
               <div className="h-[250px] flex flex-col items-center justify-center text-slate-400 space-y-2">
                 <GraduationCap className="w-12 h-12 opacity-10" />
-                <p className="text-[10px] font-bold uppercase tracking-widest">Belum ada data TDA</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest">Belum ada data TES DIAGNOSTIK AWAL</p>
                 <button 
                   onClick={() => setView(ViewMode.TDA_INPUT)}
                   className="mt-2 px-4 py-2 bg-sky-500 text-white rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-sky-600 transition-all"
                 >
-                  Input Data TDA
+                  Input Data TES DIAGNOSTIK AWAL
                 </button>
               </div>
             )}

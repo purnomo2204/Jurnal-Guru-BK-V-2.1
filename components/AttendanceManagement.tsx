@@ -1,8 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { ViewMode, Student, AttendanceRecord, AttendanceStatus, TeacherData } from '../types';
-import { ArrowLeft, Plus, Edit, Trash2, FileDown, FileUp, Search, Eye, EyeOff, Save, X, FileText, BarChart2 } from 'lucide-react';
+import { ArrowLeft, Plus, Edit, Trash2, FileDown, FileUp, Search, Eye, EyeOff, Save, X, FileText, BarChart2, Cloud } from 'lucide-react';
 import FormActions from './FormActions';
 import AttendanceChartModal from './AttendanceChartModal';
+import Pagination from './Pagination';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -53,6 +54,7 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({
   const [showChartModal, setShowChartModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [recordToDelete, setRecordToDelete] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const rekapData = useMemo(() => {
     const studentsInClass = students.filter(s => s.className === classFilter || classFilter === 'SEMUA KELAS');
@@ -197,44 +199,55 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({
       return;
     }
 
-    if (editingRecord) {
-      onUpdateAttendance(editingRecord, syncOnline);
-      setEditingRecord(null);
-      setNotification('Data absensi berhasil diperbarui!');
-    } else {
-      if (!newRecord.date || !newRecord.studentId) {
-        setNotification('Silakan lengkapi tanggal dan nama siswa.');
+    if (!newRecord.date || !newRecord.studentId) {
+      setNotification('Silakan lengkapi tanggal dan nama siswa.');
+      return;
+    }
+
+    if (isRange) {
+      const start = new Date(newRecord.date);
+      const end = new Date(newRecord.endDate);
+      
+      if (end < start) {
+        setNotification('Tanggal akhir tidak boleh sebelum tanggal mulai.');
         return;
       }
 
-      if (isRange) {
-        const start = new Date(newRecord.date);
-        const end = new Date(newRecord.endDate);
-        
-        if (end < start) {
-          setNotification('Tanggal akhir tidak boleh sebelum tanggal mulai.');
-          return;
-        }
-
-        let current = new Date(start);
-        while (current <= end) {
-          const dateStr = current.toISOString().split('T')[0];
-          onAddAttendance({ 
-            ...newRecord, 
-            date: dateStr,
-            id: (Date.now() + Math.random()).toString() 
-          }, syncOnline);
-          current.setDate(current.getDate() + 1);
-        }
-        setNotification(`Data absensi rentang tanggal berhasil disimpan!`);
-      } else {
-        onAddAttendance({ ...newRecord, id: Date.now().toString() }, syncOnline);
-        setNotification('Data absensi berhasil disimpan!');
+      let current = new Date(start);
+      while (current <= end) {
+        const dateStr = current.toISOString().split('T')[0];
+        onAddAttendance({ 
+          ...newRecord, 
+          date: dateStr,
+          id: (Date.now() + Math.random()).toString() 
+        }, syncOnline);
+        current.setDate(current.getDate() + 1);
       }
-
-      setNewRecord({ ...newRecord, studentId: '', status: 'Sakit', notes: '' });
-      setSelectedClassForForm('');
+      setNotification(`Data absensi rentang tanggal berhasil disimpan!`);
+    } else {
+      onAddAttendance({ ...newRecord, id: Date.now().toString() }, syncOnline);
+      setNotification('Data absensi berhasil disimpan!');
     }
+
+    setNewRecord({ ...newRecord, studentId: '', status: 'Sakit', notes: '' });
+    setSelectedClassForForm('');
+  };
+
+  const handleSaveEdit = (syncOnline: boolean = true) => {
+    if (!editingRecord) return;
+    if (!editingRecord.date) {
+      toast.error("Tanggal wajib diisi.");
+      return;
+    }
+    if (!editingRecord.studentId) {
+      toast.error("Siswa wajib dipilih.");
+      return;
+    }
+
+    onUpdateAttendance(editingRecord, syncOnline);
+    setEditingRecord(null);
+    setNotification('Data absensi berhasil diperbarui!');
+    toast.success('Data absensi berhasil diperbarui!');
   };
 
   const handleAddOrUpdate = () => {
@@ -280,6 +293,18 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({
       return matchesSearch && matchesClass && matchesStudent && matchesSemester && matchesStatus && matchesMonth;
     }).sort((a, b) => b.date.localeCompare(a.date));
   }, [attendanceRecords, students, searchTerm, classFilter, studentFilter, semesterFilter, statusFilter, monthFilter]);
+
+  const itemsPerPage = 15;
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / itemsPerPage));
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, classFilter, studentFilter, semesterFilter, statusFilter, monthFilter]);
+
+  const paginatedRecords = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredRecords.slice(start, start + itemsPerPage);
+  }, [filteredRecords, currentPage]);
 
   const handleDownloadTemplate = () => {
     const template = [
@@ -391,18 +416,16 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({
               <label className="label-luxe ml-1 text-[10px]">{isRange ? 'Tanggal Mulai' : 'Tanggal'}</label>
               <input 
                 type="date" 
-                value={editingRecord ? editingRecord.date : newRecord.date} 
+                value={newRecord.date} 
                 onChange={e => {
-                  const val = e.target.value;
-                  if (editingRecord) setEditingRecord({...editingRecord, date: val});
-                  else setNewRecord({ ...newRecord, date: val });
+                  setNewRecord({ ...newRecord, date: e.target.value });
                   if (errors.date) setErrors(prev => ({ ...prev, date: "" }));
                 }}
                 className={`w-full p-2.5 text-xs input-cyber rounded-xl focus:border-primary focus:ring-primary outline-none ${errors.date ? 'border-rose-500' : ''}`}
               />
               {errors.date && <p className="text-[7px] text-rose-500 font-bold ml-1">{errors.date}</p>}
             </div>
-            {isRange && !editingRecord && (
+            {isRange && (
               <div className="space-y-1 animate-fade-in">
                 <label className="label-luxe ml-1 text-[10px]">Tanggal Selesai</label>
                 <input 
@@ -431,11 +454,9 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({
             <div className="space-y-1">
               <label className="label-luxe ml-1 text-[10px]">Nama Siswa</label>
               <select 
-                value={editingRecord ? editingRecord.studentId : newRecord.studentId} 
+                value={newRecord.studentId} 
                 onChange={e => {
-                  const val = e.target.value;
-                  if (editingRecord) setEditingRecord({...editingRecord, studentId: val});
-                  else setNewRecord({ ...newRecord, studentId: val });
+                  setNewRecord({ ...newRecord, studentId: e.target.value });
                   if (errors.studentId) setErrors(prev => ({ ...prev, studentId: "" }));
                 }}
                 className={`w-full p-2.5 text-xs input-cyber rounded-xl focus:border-primary focus:ring-primary outline-none ${errors.studentId ? 'border-rose-500' : ''}`}
@@ -449,8 +470,8 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({
             <div className="space-y-1">
               <label className="label-luxe ml-1 text-[10px]">Semester</label>
               <select 
-                value={editingRecord ? editingRecord.semester : newRecord.semester} 
-                onChange={e => editingRecord ? setEditingRecord({...editingRecord, semester: e.target.value as 'Ganjil' | 'Genap'}) : setNewRecord({ ...newRecord, semester: e.target.value as 'Ganjil' | 'Genap' })}
+                value={newRecord.semester} 
+                onChange={e => setNewRecord({ ...newRecord, semester: e.target.value as 'Ganjil' | 'Genap' })}
                 className="w-full p-2.5 text-xs input-cyber rounded-xl focus:border-primary focus:ring-primary outline-none"
               >
                 <option value="Ganjil">Ganjil</option>
@@ -460,15 +481,15 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({
             <div className="space-y-1">
               <label className="label-luxe ml-1 text-[10px]">Status Absensi</label>
               <select 
-                value={editingRecord ? editingRecord.status : newRecord.status} 
-                onChange={e => editingRecord ? setEditingRecord({...editingRecord, status: e.target.value as AttendanceStatus}) : setNewRecord({ ...newRecord, status: e.target.value as AttendanceStatus })}
+                value={newRecord.status} 
+                onChange={e => setNewRecord({ ...newRecord, status: e.target.value as AttendanceStatus })}
                 className="w-full p-2.5 text-xs input-cyber rounded-xl focus:border-primary focus:ring-primary outline-none"
               >
-                <option>Masuk</option>
-                <option>Sakit</option>
-                <option>Ijin</option>
-                <option>Alpa</option>
-                <option>Dispensasi</option>
+                <option value="Masuk">Masuk</option>
+                <option value="Sakit">Sakit</option>
+                <option value="Ijin">Ijin</option>
+                <option value="Alpa">Alpa</option>
+                <option value="Dispensasi">Dispensasi</option>
               </select>
             </div>
             <div className="space-y-1 lg:col-span-2">
@@ -476,8 +497,8 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({
               <input 
                 type="text" 
                 placeholder="Contoh: Sakit demam, Ijin acara keluarga..."
-                value={editingRecord ? editingRecord.notes : newRecord.notes} 
-                onChange={e => editingRecord ? setEditingRecord({...editingRecord, notes: e.target.value}) : setNewRecord({ ...newRecord, notes: e.target.value })}
+                value={newRecord.notes} 
+                onChange={e => setNewRecord({ ...newRecord, notes: e.target.value })}
                 className="w-full p-2.5 text-xs input-cyber rounded-xl focus:border-primary focus:ring-primary outline-none"
               />
             </div>
@@ -485,8 +506,8 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({
           <FormActions 
             onSaveLocal={() => handleSave(false)}
             onSaveOnline={() => handleSave(true)}
-            onCancel={() => { setEditingRecord(null); setSelectedClassForForm(''); }}
-            onClose={() => { setEditingRecord(null); setSelectedClassForForm(''); }}
+            onCancel={() => { setNewRecord({ ...newRecord, studentId: '', notes: '' }); setSelectedClassForForm(''); setErrors({}); }}
+            onClose={() => { setNewRecord({ ...newRecord, studentId: '', notes: '' }); setSelectedClassForForm(''); setErrors({}); }}
           />
         </div>
       )}
@@ -586,12 +607,12 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-white/10">
-              {filteredRecords.length === 0 ? (
+              {paginatedRecords.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="p-10 text-center text-slate-500 font-medium italic">Tidak ada data absensi ditemukan.</td>
                 </tr>
               ) : (
-                filteredRecords.map(record => {
+                paginatedRecords.map(record => {
                   const student = students.find(s => s.id === record.studentId);
                   return (
                     <tr key={record.id} className="hover:bg-white/5 transition-all group">
@@ -612,14 +633,19 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({
                       <td className="p-3 text-slate-500 italic text-[10px]">{record.notes || '-'}</td>
                       <td className="p-3 text-right">
                         <div className="flex justify-end gap-1">
-                          <button onClick={() => {
-                            setEditingRecord(record);
-                            setSelectedClassForForm(student?.className || '');
-                            setShowPreview(false);
-                            setIsRange(false);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }} className="p-1.5 bg-white border border-slate-300 hover:bg-primary/10 rounded-lg text-primary transition-all shadow-sm">
-                            <Edit className="w-3 h-3" />
+                          <button 
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              const foundStudent = students.find(s => String(s.id) === String(record.studentId));
+                              setEditingRecord({ ...record });
+                              setSelectedClassForForm(foundStudent?.className || '');
+                            }} 
+                            title="Edit Data Absensi" 
+                            className="p-2 bg-white border border-slate-300 hover:bg-primary/10 rounded-lg text-primary transition-all shadow-sm flex items-center justify-center"
+                          >
+                            <Edit className="w-4 h-4" />
                           </button>
                           <button onClick={() => {
                             setRecordToDelete(record.id);
@@ -637,7 +663,148 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({
           </table>
         </div>
 
+        <Pagination 
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          totalItems={filteredRecords.length}
+          itemsPerPage={15}
+        />
       </div>
+
+      {/* Edit Attendance Modal */}
+      {editingRecord && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[70] flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-2xl shadow-2xl animate-scale-in border border-slate-100 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-4 mb-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-lg font-black text-slate-800 uppercase tracking-tight flex items-center gap-2">
+                  <Edit className="w-5 h-5 text-primary" /> Edit Data Absensi
+                </h3>
+                <p className="text-[11px] text-slate-500 font-medium">Perbarui rincian catatan absensi siswa</p>
+              </div>
+              <button 
+                onClick={() => { setEditingRecord(null); setErrors({}); }}
+                className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-all"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-left mb-6">
+              <div className="space-y-1">
+                <label className="label-luxe ml-1 text-[10px]">Tanggal</label>
+                <input 
+                  type="date" 
+                  value={editingRecord.date} 
+                  onChange={e => {
+                    setEditingRecord({ ...editingRecord, date: e.target.value });
+                    if (errors.date) setErrors(prev => ({ ...prev, date: "" }));
+                  }}
+                  className={`w-full p-2.5 text-xs input-cyber rounded-xl outline-none ${errors.date ? 'border-rose-500' : ''}`}
+                />
+                {errors.date && <p className="text-[9px] text-rose-500 font-bold ml-1">{errors.date}</p>}
+              </div>
+
+              <div className="space-y-1">
+                <label className="label-luxe ml-1 text-[10px]">Kelas</label>
+                <select 
+                  value={selectedClassForForm} 
+                  onChange={e => {
+                    const newClass = e.target.value;
+                    setSelectedClassForForm(newClass);
+                    const firstStudent = students.find(s => s.className === newClass);
+                    if (firstStudent) {
+                      setEditingRecord({ ...editingRecord, studentId: firstStudent.id });
+                    }
+                  }}
+                  className="w-full p-2.5 text-xs input-cyber rounded-xl outline-none"
+                >
+                  <option value="">-- Semua / Pilih Kelas --</option>
+                  {classes.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="label-luxe ml-1 text-[10px]">Nama Siswa</label>
+                <select 
+                  value={editingRecord.studentId} 
+                  onChange={e => {
+                    setEditingRecord({ ...editingRecord, studentId: e.target.value });
+                    if (errors.studentId) setErrors(prev => ({ ...prev, studentId: "" }));
+                  }}
+                  className={`w-full p-2.5 text-xs input-cyber rounded-xl outline-none ${errors.studentId ? 'border-rose-500' : ''}`}
+                >
+                  <option value="">-- Pilih Siswa --</option>
+                  {(selectedClassForForm ? students.filter(s => s.className === selectedClassForForm) : students)
+                    .sort((a, b) => a.name.localeCompare(b.name))
+                    .map(s => <option key={s.id} value={s.id}>{s.name} ({s.className})</option>)}
+                </select>
+                {errors.studentId && <p className="text-[9px] text-rose-500 font-bold ml-1">{errors.studentId}</p>}
+              </div>
+
+              <div className="space-y-1">
+                <label className="label-luxe ml-1 text-[10px]">Semester</label>
+                <select 
+                  value={editingRecord.semester} 
+                  onChange={e => setEditingRecord({ ...editingRecord, semester: e.target.value as 'Ganjil' | 'Genap' })}
+                  className="w-full p-2.5 text-xs input-cyber rounded-xl outline-none"
+                >
+                  <option value="Ganjil">Ganjil</option>
+                  <option value="Genap">Genap</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="label-luxe ml-1 text-[10px]">Status Absensi</label>
+                <select 
+                  value={editingRecord.status} 
+                  onChange={e => setEditingRecord({ ...editingRecord, status: e.target.value as AttendanceStatus })}
+                  className="w-full p-2.5 text-xs input-cyber rounded-xl outline-none"
+                >
+                  <option value="Masuk">Masuk</option>
+                  <option value="Sakit">Sakit</option>
+                  <option value="Ijin">Ijin</option>
+                  <option value="Alpa">Alpa</option>
+                  <option value="Dispensasi">Dispensasi</option>
+                </select>
+              </div>
+
+              <div className="space-y-1 md:col-span-2">
+                <label className="label-luxe ml-1 text-[10px]">Keterangan / Catatan</label>
+                <input 
+                  type="text" 
+                  placeholder="Contoh: Sakit demam, Ijin acara keluarga..."
+                  value={editingRecord.notes || ''} 
+                  onChange={e => setEditingRecord({ ...editingRecord, notes: e.target.value })}
+                  className="w-full p-2.5 text-xs input-cyber rounded-xl outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-2 justify-end pt-3 border-t border-slate-100">
+              <button 
+                onClick={() => { setEditingRecord(null); setErrors({}); }}
+                className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold transition-all"
+              >
+                Batal
+              </button>
+              <button 
+                onClick={() => handleSaveEdit(false)}
+                className="px-5 py-2.5 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-md"
+              >
+                <Save className="w-3.5 h-3.5" /> Simpan Perubahan (Lokal)
+              </button>
+              <button 
+                onClick={() => handleSaveEdit(true)}
+                className="px-5 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-lg shadow-primary/20"
+              >
+                <Cloud className="w-3.5 h-3.5" /> Simpan & Sync Cloud
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (

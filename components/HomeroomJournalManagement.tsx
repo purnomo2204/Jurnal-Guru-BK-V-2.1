@@ -2,11 +2,12 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Plus, Trash2, Edit2, Download, Search, Filter, Calendar, FileText, 
   CheckCircle2, X, FileSpreadsheet, Eye, Settings, Undo, Check, PlusCircle, 
-  ArrowLeft, List, Layout, GraduationCap, Users, BookOpen, School
+  ArrowLeft, List, Layout, GraduationCap, Users, BookOpen, School, Phone, MapPin, UserPlus, RefreshCw, MessageSquare,
+  Square, CheckSquare
 } from 'lucide-react';
 import { 
   HomeroomJournalTemplate, HomeroomJournalEntry, HomeroomTemplateField, 
-  Student, ViewMode, TeacherData 
+  Student, ViewMode, TeacherData, HomeroomStudent 
 } from '../types';
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
@@ -26,12 +27,12 @@ const DEFAULT_TEMPLATES: HomeroomJournalTemplate[] = [
     isDefault: true,
     createdAt: '2026-05-26T00:00:00.000Z',
     fields: [
-      { id: 'f_std_1', name: 'studentId', label: 'Pilih Siswa', type: 'select', required: true, placeholder: '-- Pilih Siswa --', options: [] },
+      { id: 'f_std_1', name: 'studentId', label: 'Pilih Siswa', type: 'select', required: true, placeholder: '-- Pilih Siswa Perwalian --', options: [] },
       { id: 'f_std_2', name: 'tanggal', label: 'Tanggal Observasi', type: 'date', required: true },
       { id: 'f_std_3', name: 'aspek', label: 'Aspek yang Dinilai', type: 'select', required: true, options: ['Kedisiplinan', 'Prestasi', 'Sosial-Emosional', 'Masalah Belajar', 'Kehadiran', 'Lainnya'] },
       { id: 'f_std_4', name: 'perilaku', label: 'Deskripsi Detail Temuan/Perilaku', type: 'textarea', required: true, placeholder: 'Deskripsikan perilaku atau kejadian penting siswa...' },
-      { id: 'f_std_5', name: 'tindakan', label: 'Tindakan Pembinaan Wali Kelas', type: 'textarea', required: true, placeholder: 'Tindakan awal atau solusi yang diberikan...' },
-      { id: 'f_std_6', name: 'rencana_lanjut', label: 'Rencana Tindak Lanjut', type: 'textarea', placeholder: 'Koordinasi BK, panggilan orang tua, dll...' }
+      { id: 'f_std_5', name: 'tindakan', label: 'Tindakan Pembinaan Guru Wali', type: 'textarea', required: true, placeholder: 'Tindakan awal atau solusi yang diberikan...' },
+      { id: 'f_std_6', name: 'rencana_lanjut', label: 'Rencana Tindak Lanjut', type: 'textarea', placeholder: 'Koordinasi dengan Wali Kelas, panggilan orang tua, dll...' }
     ]
   },
   {
@@ -69,16 +70,22 @@ const DEFAULT_TEMPLATES: HomeroomJournalTemplate[] = [
 ];
 
 const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, teacherData, setView }) => {
-  const [activeTab, setActiveTab] = useState<'entries' | 'templates'>('entries');
+  const [activeTab, setActiveTab] = useState<'entries' | 'students' | 'templates'>('entries');
   
   // Storage states
+  const [homeroomStudents, setHomeroomStudents] = useState<HomeroomStudent[]>([]);
   const [templates, setTemplates] = useState<HomeroomJournalTemplate[]>([]);
   const [entries, setEntries] = useState<HomeroomJournalEntry[]>([]);
   
-  // Search and Filter states
+  // Search and Filter states for Entries
   const [searchTerm, setSearchTerm] = useState('');
   const [templateFilter, setTemplateFilter] = useState('SEMUA');
   const [statusFilter, setStatusFilter] = useState('SEMUA');
+
+  // Search state for Homeroom Students
+  const [studentSearchTerm, setStudentSearchTerm] = useState('');
+  const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
+  const [currentStudent, setCurrentStudent] = useState<Partial<HomeroomStudent> | null>(null);
   
   // Selected objects for modal / editor
   const [isEntryEditorOpen, setIsEntryEditorOpen] = useState(false);
@@ -89,42 +96,13 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
   const [currentTemplate, setCurrentTemplate] = useState<Partial<HomeroomJournalTemplate> | null>(null);
   
   const [viewingEntry, setViewingEntry] = useState<HomeroomJournalEntry | null>(null);
+  
+  // Selected students for bulk actions
+  const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
 
-  // Initialize and load from localStorage
-  useEffect(() => {
-    // 1. Load Templates
-    const storedTemplates = localStorage.getItem('homeroom_templates');
-    if (storedTemplates) {
-      try {
-        const parsed = JSON.parse(storedTemplates) as HomeroomJournalTemplate[];
-        // Map dynamic student list options to system student list for each select element that is studentId
-        const updated = parsed.map(t => updateStudentOptionsInTemplate(t, students));
-        setTemplates(updated);
-      } catch (e) {
-        // Fallback
-        const initial = DEFAULT_TEMPLATES.map(t => updateStudentOptionsInTemplate(t, students));
-        setTemplates(initial);
-      }
-    } else {
-      const initial = DEFAULT_TEMPLATES.map(t => updateStudentOptionsInTemplate(t, students));
-      setTemplates(initial);
-      localStorage.setItem('homeroom_templates', JSON.stringify(initial));
-    }
-
-    // 2. Load Entries
-    const storedEntries = localStorage.getItem('homeroom_entries');
-    if (storedEntries) {
-      try {
-        setEntries(JSON.parse(storedEntries));
-      } catch (e) {
-        setEntries([]);
-      }
-    }
-  }, [students]);
-
-  // Helper to dynamically inject active student database options into Student template selection dropdowns
-  const updateStudentOptionsInTemplate = (tpl: HomeroomJournalTemplate, studentList: Student[]): HomeroomJournalTemplate => {
-    const defaultStudentOptions = studentList.map(s => `${s.name} (${s.className || 'Kelas'})`);
+  // Helper to dynamically inject active homeroom student list options into Student template selection dropdowns
+  const updateStudentOptionsInTemplate = (tpl: HomeroomJournalTemplate, studentList: HomeroomStudent[]): HomeroomJournalTemplate => {
+    const defaultStudentOptions = studentList.map(s => `${s.name} (${s.className || 'Kelas'}) - ${s.gender === 'L' ? 'Laki-laki' : 'Perempuan'}`);
     return {
       ...tpl,
       fields: tpl.fields.map(f => {
@@ -137,6 +115,96 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
         return f;
       })
     };
+  };
+
+  // Initialize and load from localStorage
+  useEffect(() => {
+    // 1. Load Homeroom Students
+    let activeHomeroomStudents: HomeroomStudent[] = [];
+    const storedHomeroomStudents = localStorage.getItem('homeroom_students');
+    if (storedHomeroomStudents) {
+      try {
+        activeHomeroomStudents = JSON.parse(storedHomeroomStudents);
+      } catch (e) {
+        activeHomeroomStudents = [];
+      }
+    }
+
+    if (activeHomeroomStudents.length === 0) {
+      if (students && students.length > 0) {
+        activeHomeroomStudents = students.map((s, idx) => ({
+          id: s.id || `hr_std_${Date.now()}_${idx}`,
+          name: s.name,
+          gender: (s.gender === 'P' || s.gender === 'Perempuan') ? 'P' : 'L',
+          className: s.className || teacherData.classManaged || 'Kelas Perwalian',
+          address: s.address || 'Alamat tidak diisi',
+          phone: s.phone || s.parentPhone || '-'
+        }));
+      } else {
+        activeHomeroomStudents = [
+          { id: 'hrs_1', name: 'Ahmad Fauzi', gender: 'L', className: teacherData.classManaged || 'X MIPA 1', address: 'Jl. Merdeka No. 12', phone: '081234567890' },
+          { id: 'hrs_2', name: 'Siti Nurhaliza', gender: 'P', className: teacherData.classManaged || 'X MIPA 1', address: 'Jl. Melati No. 45', phone: '081987654321' },
+          { id: 'hrs_3', name: 'Budi Santoso', gender: 'L', className: teacherData.classManaged || 'X MIPA 1', address: 'Jl. Mawar No. 8', phone: '085712345678' }
+        ];
+      }
+      localStorage.setItem('homeroom_students', JSON.stringify(activeHomeroomStudents));
+    }
+    setHomeroomStudents(activeHomeroomStudents);
+
+    // 2. Load Templates
+    const storedTemplates = localStorage.getItem('homeroom_templates');
+    if (storedTemplates) {
+      try {
+        let parsed = JSON.parse(storedTemplates) as HomeroomJournalTemplate[];
+        parsed = parsed.map(t => {
+          if (t.id === 'tpl_catatan_siswa') {
+            return {
+              ...t,
+              fields: t.fields.map(f => {
+                if (f.id === 'f_std_5' || f.name === 'tindakan') {
+                  return { ...f, label: 'Tindakan Pembinaan Guru Wali' };
+                }
+                if (f.id === 'f_std_6' || f.name === 'rencana_lanjut') {
+                  return { ...f, placeholder: 'Koordinasi dengan Wali Kelas, panggilan orang tua, dll...' };
+                }
+                return f;
+              })
+            };
+          }
+          return t;
+        });
+        const updated = parsed.map(t => updateStudentOptionsInTemplate(t, activeHomeroomStudents));
+        setTemplates(updated);
+      } catch (e) {
+        const initial = DEFAULT_TEMPLATES.map(t => updateStudentOptionsInTemplate(t, activeHomeroomStudents));
+        setTemplates(initial);
+      }
+    } else {
+      const initial = DEFAULT_TEMPLATES.map(t => updateStudentOptionsInTemplate(t, activeHomeroomStudents));
+      setTemplates(initial);
+      localStorage.setItem('homeroom_templates', JSON.stringify(initial));
+    }
+
+    // 3. Load Entries
+    const storedEntries = localStorage.getItem('homeroom_entries');
+    if (storedEntries) {
+      try {
+        setEntries(JSON.parse(storedEntries));
+      } catch (e) {
+        setEntries([]);
+      }
+    }
+  }, [students]);
+
+  // Save Homeroom Students Helper
+  const saveHomeroomStudentsToStorage = (updatedStudents: HomeroomStudent[]) => {
+    setHomeroomStudents(updatedStudents);
+    localStorage.setItem('homeroom_students', JSON.stringify(updatedStudents));
+    
+    // Refresh student dropdown options in templates
+    const updatedTemplates = templates.map(t => updateStudentOptionsInTemplate(t, updatedStudents));
+    setTemplates(updatedTemplates);
+    localStorage.setItem('homeroom_templates', JSON.stringify(updatedTemplates));
   };
 
   // Save templates helper
@@ -154,11 +222,188 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
   // Reset templates to defaults
   const handleResetTemplates = () => {
     if (window.confirm('Apakah Anda yakin ingin memulihkan semua template ke bawaan sistem? Template kustom Anda akan terhapus.')) {
-      const initial = DEFAULT_TEMPLATES.map(t => updateStudentOptionsInTemplate(t, students));
+      const initial = DEFAULT_TEMPLATES.map(t => updateStudentOptionsInTemplate(t, homeroomStudents));
       saveTemplatesToStorage(initial);
       toast.success('Berhasil mereset semua template ke bawaan sistem.');
     }
   };
+
+  // HOMEROOM STUDENT ACTIONS
+  const handleOpenAddStudent = () => {
+    setCurrentStudent({
+      id: '',
+      name: '',
+      gender: 'L',
+      className: teacherData.classManaged || '',
+      address: '',
+      phone: ''
+    });
+    setIsStudentModalOpen(true);
+  };
+
+  const handleOpenEditStudent = (student: HomeroomStudent) => {
+    setCurrentStudent({ ...student });
+    setIsStudentModalOpen(true);
+  };
+
+  const handleSaveStudentSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentStudent || !currentStudent.name?.trim()) {
+      toast.error('Nama siswa wajib diisi.');
+      return;
+    }
+
+    const studentObj: HomeroomStudent = {
+      id: currentStudent.id || `hr_std_${Date.now()}`,
+      name: currentStudent.name.trim(),
+      gender: currentStudent.gender || 'L',
+      className: currentStudent.className?.trim() || teacherData.classManaged || 'Kelas Perwalian',
+      address: currentStudent.address?.trim() || '-',
+      phone: currentStudent.phone?.trim() || '-'
+    };
+
+    let updatedList: HomeroomStudent[];
+    if (currentStudent.id) {
+      updatedList = homeroomStudents.map(s => s.id === currentStudent.id ? studentObj : s);
+      toast.success('Data siswa perwalian berhasil diperbarui.');
+    } else {
+      updatedList = [studentObj, ...homeroomStudents];
+      toast.success('Siswa perwalian baru berhasil ditambahkan.');
+    }
+
+    saveHomeroomStudentsToStorage(updatedList);
+    setIsStudentModalOpen(false);
+    setCurrentStudent(null);
+  };
+
+  const handleDeleteStudent = (id: string, name: string) => {
+    if (window.confirm(`Apakah Anda yakin ingin menghapus data siswa perwalian "${name}"?`)) {
+      const updatedList = homeroomStudents.filter(s => s.id !== id);
+      saveHomeroomStudentsToStorage(updatedList);
+      
+      // Also remove from selection if it was selected
+      if (selectedStudentIds.has(id)) {
+        const next = new Set(selectedStudentIds);
+        next.delete(id);
+        setSelectedStudentIds(next);
+      }
+      
+      toast.success('Data siswa perwalian berhasil dihapus.');
+    }
+  };
+
+  const handleToggleSelectStudent = (id: string) => {
+    const next = new Set(selectedStudentIds);
+    if (next.has(id)) {
+      next.delete(id);
+    } else {
+      next.add(id);
+    }
+    setSelectedStudentIds(next);
+  };
+
+  const handleToggleSelectAll = () => {
+    const allFilteredSelected = filteredHomeroomStudents.length > 0 && 
+      filteredHomeroomStudents.every(s => selectedStudentIds.has(s.id));
+      
+    const next = new Set(selectedStudentIds);
+    if (allFilteredSelected) {
+      filteredHomeroomStudents.forEach(s => next.delete(s.id));
+    } else {
+      filteredHomeroomStudents.forEach(s => next.add(s.id));
+    }
+    setSelectedStudentIds(next);
+  };
+
+  const handleDeleteSelected = () => {
+    if (selectedStudentIds.size === 0) return;
+    if (window.confirm(`Apakah Anda yakin ingin menghapus ${selectedStudentIds.size} data siswa perwalian yang terpilih?`)) {
+      const updatedList = homeroomStudents.filter(s => !selectedStudentIds.has(s.id));
+      saveHomeroomStudentsToStorage(updatedList);
+      const deletedCount = selectedStudentIds.size;
+      setSelectedStudentIds(new Set());
+      toast.success(`${deletedCount} data siswa perwalian berhasil dihapus.`);
+    }
+  };
+
+  const handleDeleteAll = () => {
+    if (homeroomStudents.length === 0) return;
+    if (window.confirm('Apakah Anda yakin ingin menghapus SEMUA data siswa perwalian? Tindakan ini tidak dapat dibatalkan.')) {
+      saveHomeroomStudentsToStorage([]);
+      setSelectedStudentIds(new Set());
+      toast.success('Semua data siswa perwalian berhasil dihapus.');
+    }
+  };
+
+  const handleImportFromMainStudents = () => {
+    if (!students || students.length === 0) {
+      toast.info('Tidak ada data siswa dari portal utama yang tersedia.');
+      return;
+    }
+
+    const existingNames = new Set(homeroomStudents.map(s => s.name.toLowerCase().trim()));
+    const newItems: HomeroomStudent[] = students
+      .filter(s => !existingNames.has(s.name.toLowerCase().trim()))
+      .map((s, idx) => ({
+        id: `hr_std_${Date.now()}_${idx}`,
+        name: s.name,
+        gender: (s.gender === 'P' || s.gender === 'Perempuan') ? 'P' : 'L',
+        className: s.className || teacherData.classManaged || 'Kelas Perwalian',
+        address: s.address || '-',
+        phone: s.phone || s.parentPhone || '-'
+      }));
+
+    if (newItems.length === 0) {
+      toast.info('Semua data siswa dari portal utama sudah ada di daftar siswa perwalian.');
+      return;
+    }
+
+    const updatedList = [...homeroomStudents, ...newItems];
+    saveHomeroomStudentsToStorage(updatedList);
+    toast.success(`Berhasil mengimpor ${newItems.length} siswa perwalian dari portal utama.`);
+  };
+
+  const handleExportHomeroomStudentsExcel = () => {
+    if (homeroomStudents.length === 0) {
+      toast.warning('Tidak ada data siswa perwalian untuk diekspor.');
+      return;
+    }
+
+    const dataToExport = homeroomStudents.map((s, idx) => ({
+      'No': idx + 1,
+      'Nama Siswa': s.name,
+      'Jenis Kelamin': s.gender === 'L' ? 'Laki-laki' : 'Perempuan',
+      'Kelas': s.className,
+      'Alamat': s.address,
+      'No HP': s.phone
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Siswa_Perwalian");
+    
+    worksheet["!cols"] = [
+      { wch: 6 },
+      { wch: 30 },
+      { wch: 15 },
+      { wch: 15 },
+      { wch: 35 },
+      { wch: 20 }
+    ];
+
+    XLSX.writeFile(workbook, `Siswa_Perwalian_${new Date().toISOString().split('T')[0]}.xlsx`);
+    toast.success('Berhasil mengekspor data siswa perwalian ke Excel!');
+  };
+
+  // Filtered Homeroom Students list
+  const filteredHomeroomStudents = useMemo(() => {
+    return homeroomStudents.filter(s => 
+      s.name.toLowerCase().includes(studentSearchTerm.toLowerCase()) ||
+      s.className.toLowerCase().includes(studentSearchTerm.toLowerCase()) ||
+      s.address.toLowerCase().includes(studentSearchTerm.toLowerCase()) ||
+      s.phone.toLowerCase().includes(studentSearchTerm.toLowerCase())
+    );
+  }, [homeroomStudents, studentSearchTerm]);
 
   // Search and Filter entries
   const filteredEntries = useMemo(() => {
@@ -192,7 +437,6 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
         'Status': e.status,
       };
 
-      // Add template generic field values
       const tpl = templates.find(t => t.id === e.templateId);
       if (tpl) {
         tpl.fields.forEach(f => {
@@ -211,7 +455,6 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Jurnal_Guru_Wali");
     
-    // Auto-fit column widths
     const maxLens = dataToExport.reduce((acc: any, row: any) => {
       Object.keys(row).forEach(key => {
         const valLen = String(row[key] || '').length;
@@ -231,11 +474,12 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
     const tpl = templates.find(t => t.id === templateId);
     if (!tpl) return;
     
-    setSelectedTemplateForEntry(tpl);
+    // Ensure student selection options are refreshed from homeroomStudents
+    const updatedTpl = updateStudentOptionsInTemplate(tpl, homeroomStudents);
+    setSelectedTemplateForEntry(updatedTpl);
     
-    // Build initial form default values based on field names
     const initialValues: Record<string, string> = {};
-    tpl.fields.forEach(f => {
+    updatedTpl.fields.forEach(f => {
       if (f.type === 'date') {
         initialValues[f.name] = new Date().toISOString().split('T')[0];
       } else {
@@ -245,8 +489,8 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
 
     setCurrentEntry({
       id: '',
-      templateId: tpl.id,
-      templateName: tpl.name,
+      templateId: updatedTpl.id,
+      templateName: updatedTpl.name,
       title: '',
       date: new Date().toISOString().split('T')[0],
       status: 'Selesai',
@@ -259,10 +503,11 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
   const handleOpenEditEntry = (entry: HomeroomJournalEntry) => {
     const tpl = templates.find(t => t.id === entry.templateId);
     if (!tpl) {
-      toast.error('Menyesuaikan template yang bersangkutan tidak ditemukan.');
+      toast.error('Template yang bersangkutan tidak ditemukan.');
       return;
     }
-    setSelectedTemplateForEntry(tpl);
+    const updatedTpl = updateStudentOptionsInTemplate(tpl, homeroomStudents);
+    setSelectedTemplateForEntry(updatedTpl);
     setCurrentEntry({ ...entry });
     setIsEntryEditorOpen(true);
   };
@@ -334,7 +579,7 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
     if (tpl.isDefault) {
       toast.info('Template dasar sistem tidak dapat diubah strukturnya. Anda dapat menyalin untuk membuat template baru.');
     }
-    setCurrentTemplate(JSON.parse(JSON.stringify(tpl))); // Deep clone values
+    setCurrentTemplate(JSON.parse(JSON.stringify(tpl)));
     setIsTemplateEditorOpen(true);
   };
 
@@ -378,7 +623,6 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
       fields: currentTemplate.fields.map(f => {
         if (f.id === fieldId) {
           const finalProps = { ...f, ...updatedProps };
-          // If label changed, keep name lowercase with underscore for storing matching key state safely
           if (updatedProps.label) {
             finalProps.name = updatedProps.label
               .toLowerCase()
@@ -401,7 +645,6 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
       return;
     }
 
-    // Check unique field names
     const names = (currentTemplate.fields || []).map(f => f.name);
     const hasDuplicate = names.some((name, idx) => names.indexOf(name) !== idx);
     if (hasDuplicate) {
@@ -440,7 +683,7 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
       return;
     }
 
-    if (window.confirm('Apakah Anda yakin ingin menghapus template ini? Catatan jurnal yang menggunakan template ini akan tetap ada namun kustomisasi bidang barunya akan diarsipkan.')) {
+    if (window.confirm('Apakah Anda yakin ingin menghapus template ini? Catatan jurnal yang menggunakan template ini akan tetap ada.')) {
       const updated = templates.filter(t => t.id !== id);
       saveTemplatesToStorage(updated);
       toast.success('Template kustom berhasil dihapus.');
@@ -455,43 +698,59 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
         <div>
           <h2 className="text-lg font-black text-slate-900 uppercase tracking-tighter flex items-center gap-2">
             <GraduationCap className="w-5 h-5 text-indigo-600" />
-            <span>Jurnal Guru Wali Kelas</span>
+            <span>Jurnal Guru Wali</span>
           </h2>
           <p className="text-xs font-normal text-slate-500 mt-1">
-            Sistem administrasi, catatan, rencana, dan kegiatan koordinasi dengan template adaptif.
+            Sistem administrasi, data siswa perwalian, catatan perkembangan, dan kegiatan bimbingan guru wali.
           </p>
         </div>
         
         {/* TAB NAV & ACTIONS */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <a
-            href="https://ais-pre-pt4m3qc64ahnxbkkambv5a-10864217327.asia-southeast1.run.app"
+            href="https://ais-pre-y5xjoko3h4al3cr63hqljf-10864217327.asia-southeast1.run.app"
             target="_blank"
             rel="noopener noreferrer"
-            className="bg-indigo-50 border border-indigo-100 text-indigo-700 hover:bg-indigo-100 px-3 py-1.5 rounded-xl font-semibold text-xs flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
+            className="bg-gradient-to-r from-indigo-600 via-indigo-700 to-violet-700 hover:from-indigo-700 hover:to-violet-800 text-white px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-2 transition-all shadow-md shadow-indigo-200/70 hover:shadow-indigo-300 border border-indigo-400/30 cursor-pointer transform hover:-translate-y-0.5 active:translate-y-0"
           >
-            <School className="w-3.5 h-3.5" />
-            <span>APLIKASI GURU WALI</span>
+            <School className="w-4 h-4 text-amber-300 animate-pulse" />
+            <span className="tracking-wide">APLIKASI GURU WALI</span>
           </a>
 
-          <div className="flex bg-slate-100 p-1 rounded-xl shadow-inner font-normal text-xs">
+          <div className="flex bg-slate-100/90 p-1 rounded-2xl border border-slate-200/80 shadow-sm gap-1 text-xs">
             <button 
               onClick={() => setActiveTab('entries')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all ${
+              className={`px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all duration-200 ${
                 activeTab === 'entries' 
-                  ? 'bg-white text-indigo-600 shadow-sm' 
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold shadow-md shadow-emerald-200/80 scale-[1.02]' 
+                  : 'bg-emerald-50/90 text-emerald-800 hover:bg-emerald-100/90 font-semibold'
               }`}
             >
               <List className="w-3.5 h-3.5" />
               Catatan Jurnal
             </button>
             <button 
+              onClick={() => setActiveTab('students')}
+              className={`px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all duration-200 ${
+                activeTab === 'students' 
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-md shadow-blue-200/80 scale-[1.02]' 
+                  : 'bg-blue-50/90 text-blue-800 hover:bg-blue-100/90 font-semibold'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Siswa Perwalian</span>
+              <span className={`ml-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                activeTab === 'students' ? 'bg-white/25 text-white' : 'bg-blue-200 text-blue-900'
+              }`}>
+                {homeroomStudents.length}
+              </span>
+            </button>
+            <button 
               onClick={() => setActiveTab('templates')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all ${
+              className={`px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all duration-200 ${
                 activeTab === 'templates' 
-                  ? 'bg-white text-indigo-600 shadow-sm' 
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold shadow-md shadow-amber-200/80 scale-[1.02]' 
+                  : 'bg-amber-50/90 text-amber-800 hover:bg-amber-100/90 font-semibold'
               }`}
             >
               <Layout className="w-3.5 h-3.5" />
@@ -501,15 +760,16 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
 
           <button
             onClick={() => setView(ViewMode.HOME)}
-            className="bg-white border border-slate-200 px-3 py-1.5 rounded-xl font-normal text-xs text-slate-600 flex items-center gap-1 hover:bg-slate-50 transition-all shadow-sm"
+            className="bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all shadow-md shadow-rose-200 hover:shadow-rose-300 border border-rose-300/30 transform hover:-translate-y-0.5 active:translate-y-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Beranda
           </button>
         </div>
       </div>
 
-      {/* CORE CONTENT */}
+      {/* CORE CONTENT SWITCHING */}
       {activeTab === 'entries' ? (
+        /* TAB 1: CATATAN JURNAL */
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           
           {/* LEFT/MAIN VIEW: FILTER & TABLE/GRID OF JOURNAL ENTRIES */}
@@ -696,7 +956,6 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
                       </div>
                     );
                   }) || (
-                    /* Fallback display if custom template has been edited/removed */
                     Object.entries(viewingEntry.values).map(([k, v]) => (
                       <div key={k} className="space-y-1">
                         <span className="text-[10px] text-slate-400 font-normal uppercase block">
@@ -784,8 +1043,232 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
 
           </div>
         </div>
+      ) : activeTab === 'students' ? (
+        /* TAB 2: SISWA PERWALIAN MANAGEMENT */
+        <div className="space-y-4 text-xs font-normal">
+          <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm space-y-4">
+            
+            {/* TOP ACTIONS & HEADER BAR */}
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 border-b border-indigo-50 pb-3">
+              <div>
+                <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-tight flex items-center gap-2">
+                  <Users className="w-4 h-4 text-indigo-600" />
+                  <span>Daftar Siswa Perwalian (Wali Kelas)</span>
+                  <span className="bg-indigo-100 text-indigo-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                    {homeroomStudents.length} Siswa
+                  </span>
+                </h3>
+                <p className="text-slate-500 font-normal text-[11px] mt-0.5">
+                  Identitas siswa perwalian khusus digunakan untuk pencatatan bimbingan dan perkembangan dalam formulir Jurnal Guru Wali.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                {homeroomStudents.length > 0 && (
+                  <>
+                    <button
+                      onClick={handleDeleteAll}
+                      className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 rounded-lg text-xs font-normal flex items-center gap-1.5 transition-all shadow-sm"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Hapus Semua</span>
+                    </button>
+                    
+                    {selectedStudentIds.size > 0 && (
+                      <button
+                        onClick={handleDeleteSelected}
+                        className="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-normal flex items-center gap-1.5 transition-all shadow-sm animate-in fade-in slide-in-from-right-2"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus Terpilih ({selectedStudentIds.size})</span>
+                      </button>
+                    )}
+                  </>
+                )}
+
+                <button
+                  onClick={handleImportFromMainStudents}
+                  className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-1.5 rounded-lg text-xs font-normal flex items-center gap-1.5 transition-all shadow-sm"
+                  title="Salin siswa yang belum ada dari daftar siswa portal utama"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Salin dari Data Utama</span>
+                </button>
+
+                <button
+                  onClick={handleExportHomeroomStudentsExcel}
+                  className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-lg text-xs font-normal flex items-center gap-1.5 transition-all shadow-sm"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Ekspor Excel</span>
+                </button>
+
+                <button
+                  onClick={handleOpenAddStudent}
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-normal flex items-center gap-1.5 shadow-sm transition-all"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>Tambah Siswa Perwalian</span>
+                </button>
+              </div>
+            </div>
+
+            {/* SEARCH BAR */}
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Cari berdasarkan nama siswa, kelas, alamat, atau nomor HP..."
+                value={studentSearchTerm}
+                onChange={e => setStudentSearchTerm(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-normal text-slate-800 outline-none focus:border-indigo-400 transition-all"
+              />
+            </div>
+
+            {/* STUDENTS TABLE */}
+            <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+              {filteredHomeroomStudents.length === 0 ? (
+                <div className="p-10 text-center space-y-3">
+                  <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
+                    <Users className="w-6 h-6" />
+                  </div>
+                  <h4 className="text-xs font-medium text-slate-700">Belum Ada Data Siswa Perwalian</h4>
+                  <p className="text-slate-400 text-[11px] max-w-md mx-auto">
+                    Silakan tambahkan data siswa perwalian baru atau salin langsung dari database siswa utama menggunakan tombol di atas.
+                  </p>
+                  <div className="flex justify-center gap-2 pt-2">
+                    <button
+                      onClick={handleOpenAddStudent}
+                      className="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-normal inline-flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Tambah Manual
+                    </button>
+                    <button
+                      onClick={handleImportFromMainStudents}
+                      className="bg-indigo-50 text-indigo-700 border border-indigo-200 px-3 py-1.5 rounded-lg text-xs font-normal inline-flex items-center gap-1"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" /> Salin Data Utama
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold text-[11px]">
+                        <th className="py-2.5 px-3 w-10 text-center">
+                          <button 
+                            onClick={handleToggleSelectAll}
+                            className="p-1 hover:bg-slate-200 rounded transition-colors"
+                            title={filteredHomeroomStudents.length > 0 && filteredHomeroomStudents.every(s => selectedStudentIds.has(s.id)) ? "Batal Pilih Semua" : "Pilih Semua"}
+                          >
+                            {filteredHomeroomStudents.length > 0 && filteredHomeroomStudents.every(s => selectedStudentIds.has(s.id)) ? (
+                              <CheckSquare className="w-4 h-4 text-indigo-600" />
+                            ) : filteredHomeroomStudents.some(s => selectedStudentIds.has(s.id)) ? (
+                              <div className="w-4 h-4 bg-indigo-100 rounded flex items-center justify-center">
+                                <div className="w-2 h-0.5 bg-indigo-600 rounded-full"></div>
+                              </div>
+                            ) : (
+                              <Square className="w-4 h-4 text-slate-400" />
+                            )}
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 w-12 text-center">No</th>
+                        <th className="py-2.5 px-3">Nama Siswa</th>
+                        <th className="py-2.5 px-3 w-28">Jenis Kelamin</th>
+                        <th className="py-2.5 px-3 w-28">Kelas</th>
+                        <th className="py-2.5 px-3">Alamat</th>
+                        <th className="py-2.5 px-3 w-36">No HP</th>
+                        <th className="py-2.5 px-3 w-24 text-center">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700 font-normal">
+                      {filteredHomeroomStudents.map((s, idx) => (
+                        <tr key={s.id} className={`hover:bg-slate-50/70 transition-all ${selectedStudentIds.has(s.id) ? 'bg-indigo-50/30' : ''}`}>
+                          <td className="py-2.5 px-3 text-center">
+                            <button 
+                              onClick={() => handleToggleSelectStudent(s.id)}
+                              className="p-1 hover:bg-indigo-100 rounded transition-colors"
+                            >
+                              {selectedStudentIds.has(s.id) ? (
+                                <CheckSquare className="w-4 h-4 text-indigo-600" />
+                              ) : (
+                                <Square className="w-4 h-4 text-slate-300" />
+                              )}
+                            </button>
+                          </td>
+                          <td className="py-2.5 px-3 text-center text-slate-400 font-mono text-[11px]">{idx + 1}</td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-900">
+                            {s.name}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            {s.gender === 'L' ? (
+                              <span className="bg-sky-50 text-sky-700 border border-sky-200 px-2 py-0.5 rounded text-[10px] font-semibold inline-flex items-center gap-1">
+                                Laki-laki [L]
+                              </span>
+                            ) : (
+                              <span className="bg-pink-50 text-pink-700 border border-pink-200 px-2 py-0.5 rounded text-[10px] font-semibold inline-flex items-center gap-1">
+                                Perempuan [P]
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="bg-slate-100 text-slate-800 px-2 py-0.5 rounded text-[10px] font-medium border border-slate-200">
+                              {s.className || '-'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 max-w-xs truncate text-slate-600" title={s.address}>
+                            <span className="flex items-center gap-1">
+                              <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span className="truncate">{s.address || '-'}</span>
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-[11px]">
+                            {s.phone && s.phone !== '-' ? (
+                              <a 
+                                href={`https://wa.me/${s.phone.replace(/[^0-9]/g, '')}`} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="text-emerald-700 hover:underline inline-flex items-center gap-1"
+                                title="Kirim Pesan WhatsApp"
+                              >
+                                <Phone className="w-3 h-3 text-emerald-600" />
+                                {s.phone}
+                              </a>
+                            ) : (
+                              <span className="text-slate-400">-</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                onClick={() => handleOpenEditStudent(s)}
+                                className="p-1 hover:bg-slate-100 text-slate-600 rounded border border-slate-200"
+                                title="Edit Siswa"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteStudent(s.id, s.name)}
+                                className="p-1 hover:bg-rose-50 text-rose-600 rounded border border-rose-200"
+                                title="Hapus Siswa"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+          </div>
+        </div>
       ) : (
-        /* TEMPLATE MANAGEMENT TAB: CREATE & CUSTOMIZE TEMPLATE OR ADD FIELDS */
+        /* TAB 3: TEMPLATE MANAGEMENT TAB */
         <div className="space-y-4 text-xs font-normal">
           <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-indigo-50 pb-3">
@@ -888,6 +1371,128 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
         </div>
       )}
 
+      {/* MODAL TAMBAH/EDIT SISWA PERWALIAN */}
+      {isStudentModalOpen && currentStudent && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+          <div className="bg-white p-5 rounded-2xl max-w-md w-full space-y-4 border border-slate-100 shadow-2xl relative animate-fade-in font-normal text-xs">
+            <button 
+              onClick={() => {
+                setIsStudentModalOpen(false);
+                setCurrentStudent(null);
+              }}
+              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div>
+              <span className="text-[10px] text-indigo-600 uppercase font-semibold block mb-0.5">
+                IDENTITAS SISWA PERWALIAN
+              </span>
+              <h3 className="text-xs font-bold text-slate-900">
+                {currentStudent.id ? 'Edit Data Siswa Perwalian' : 'Tambah Siswa Perwalian Baru'}
+              </h3>
+              <p className="text-slate-500 text-[11px] mt-0.5">
+                Data ini khusus digunakan untuk opsi pilihan siswa pada formulir Jurnal Guru Wali.
+              </p>
+            </div>
+
+            <form onSubmit={handleSaveStudentSubmit} className="space-y-3">
+              <div className="space-y-1">
+                <label className="text-[10px] font-semibold text-slate-600 uppercase block">
+                  Nama Siswa *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={currentStudent.name || ''}
+                  onChange={e => setCurrentStudent({ ...currentStudent, name: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 outline-none focus:border-indigo-500"
+                  placeholder="Masukkan nama lengkap siswa..."
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-semibold text-slate-600 uppercase block">
+                    Jenis Kelamin *
+                  </label>
+                  <select
+                    required
+                    value={currentStudent.gender || 'L'}
+                    onChange={e => setCurrentStudent({ ...currentStudent, gender: e.target.value as 'L' | 'P' })}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 outline-none focus:border-indigo-500"
+                  >
+                    <option value="L">Laki-laki (L)</option>
+                    <option value="P">Perempuan (P)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-semibold text-slate-600 uppercase block">
+                    Kelas *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={currentStudent.className || ''}
+                    onChange={e => setCurrentStudent({ ...currentStudent, className: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 outline-none focus:border-indigo-500"
+                    placeholder="Contoh: XII MIPA 1"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-semibold text-slate-600 uppercase block">
+                  Alamat *
+                </label>
+                <textarea
+                  required
+                  value={currentStudent.address || ''}
+                  onChange={e => setCurrentStudent({ ...currentStudent, address: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 h-16 outline-none focus:border-indigo-500 resize-none"
+                  placeholder="Masukkan alamat rumah siswa..."
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-semibold text-slate-600 uppercase block">
+                  No HP / Whatsapp *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={currentStudent.phone || ''}
+                  onChange={e => setCurrentStudent({ ...currentStudent, phone: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 outline-none focus:border-indigo-500"
+                  placeholder="Contoh: 081234567890"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsStudentModalOpen(false);
+                    setCurrentStudent(null);
+                  }}
+                  className="bg-slate-100 hover:bg-slate-200 text-slate-700 p-2 px-4 rounded-lg text-xs"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white p-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1"
+                >
+                  <Check className="w-4 h-4" /> Simpan Data Siswa
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* MODAL EDIT/TAMBAH ENTRY JOURNAL */}
       {isEntryEditorOpen && currentEntry && selectedTemplateForEntry && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
@@ -978,17 +1583,36 @@ const HomeroomJournalManagement: React.FC<HomeroomJournalProps> = ({ students, t
                           placeholder={field.placeholder || `Ketik ${field.label}...`}
                         />
                       ) : field.type === 'select' ? (
-                        <select
-                          required={field.required}
-                          value={currentValue}
-                          onChange={e => updateValue(e.target.value)}
-                          className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs font-normal text-slate-800 outline-none focus:border-indigo-400 transition-all"
-                        >
-                          <option value="">{field.placeholder || `-- Pilih ${field.label} --`}</option>
-                          {field.options?.map(opt => (
-                            <option key={opt} value={opt}>{opt}</option>
-                          ))}
-                        </select>
+                        <div>
+                          <select
+                            required={field.required}
+                            value={currentValue}
+                            onChange={e => updateValue(e.target.value)}
+                            className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs font-normal text-slate-800 outline-none focus:border-indigo-400 transition-all"
+                          >
+                            <option value="">{field.placeholder || `-- Pilih ${field.label} --`}</option>
+                            {field.options?.map(opt => (
+                              <option key={opt} value={opt}>{opt}</option>
+                            ))}
+                          </select>
+                          
+                          {/* Alert notice if selecting student but homeroom list is empty */}
+                          {field.name === 'studentId' && homeroomStudents.length === 0 && (
+                            <div className="mt-1.5 p-2 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-800 flex items-center justify-between">
+                              <span>Belum ada data Siswa Perwalian terdaftar.</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setIsEntryEditorOpen(false);
+                                  setActiveTab('students');
+                                }}
+                                className="text-indigo-700 underline font-semibold ml-2"
+                              >
+                                Kelola Siswa Perwalian
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       ) : (
                         <input
                           type={field.type}

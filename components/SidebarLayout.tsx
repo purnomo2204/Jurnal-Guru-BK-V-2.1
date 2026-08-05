@@ -75,7 +75,7 @@ const SidebarLayout: React.FC<SidebarLayoutProps> = ({ onOpenSettings, onNavigat
             { name: 'Database Siswa', view: ViewMode.STUDENT_LIST },
             { name: 'Layanan BK', view: ViewMode.COUNSELING_INPUT },
             { name: 'AKPD', view: ViewMode.NEED_ASSESSMENT },
-            { name: 'TDA', view: ViewMode.TDA_INPUT },
+            { name: 'TES DIAGNOSTIK AWAL', view: ViewMode.TDA_INPUT },
             { name: 'Absensi Siswa', view: ViewMode.ATTENDANCE_MANAGEMENT },
             { name: 'Prestasi & Beasiswa', view: ViewMode.ACHIEVEMENT_MANAGEMENT },
             { name: 'Catatan Anekdot', view: ViewMode.ANECDOTAL_RECORD_DATA },
@@ -335,11 +335,11 @@ const SidebarLayout: React.FC<SidebarLayoutProps> = ({ onOpenSettings, onNavigat
                     : 'bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 text-white border-slate-700'
               }`}>
                 <span className="text-[14px] tracking-tight leading-none">{getSchoolInitials(teacherData.school)}</span>
-                <span className="text-[6px] font-bold text-yellow-400 mt-1 uppercase tracking-widest leading-none">BK PRO</span>
+                <span className="text-[6px] font-bold text-yellow-400 mt-1 uppercase tracking-widest leading-none">DIGITAL</span>
               </div>
             ) : (
               <img 
-                src="/logo_dutatama.svg" 
+                src="/logo_dutatama.png" 
                 alt="Logo" 
                 className="w-20 h-20 object-contain hover:scale-105 transition-transform duration-300" 
                 referrerPolicy="no-referrer" 
@@ -349,7 +349,7 @@ const SidebarLayout: React.FC<SidebarLayoutProps> = ({ onOpenSettings, onNavigat
             <div className="flex flex-col">
               <h1 className={`text-[17.5px] font-black uppercase tracking-tighter ${
                 appearance?.theme === 'classic' ? 'text-[#433422]' : appearance?.theme === 'standard' ? 'text-blue-950' : 'text-slate-900'
-              }`}>JURNAL GURU BK</h1>
+              }`}>RUANG DIGITAL BK</h1>
               <p className={`text-[9px] font-black tracking-widest mt-1 ${
                 appearance?.theme === 'classic' ? 'text-[#5d4a33]' : appearance?.theme === 'standard' ? 'text-blue-800' : 'text-slate-500'
               }`}>{formatAcademicTitle(teacherData.name)}</p>

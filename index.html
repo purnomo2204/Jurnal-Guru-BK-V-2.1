@@ -4,10 +4,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Jurnal Guru BK Pro</title>
-    <meta name="theme-color" content="#4f46e5">
-    <meta name="description" content="Aplikasi Manajemen Bimbingan dan Konseling">
-    <link rel="apple-touch-icon" href="/pwa-icon.svg">
+    <title>RUANG DIGITAL BK</title>
+    <meta name="theme-color" content="#0f172a">
+    <meta name="description" content="Aplikasi Manajemen Bimbingan dan Konseling Modern">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="RUANG DIGITAL BK">
+    
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.svg">
     <link rel="icon" type="image/svg+xml" href="/pwa-icon.svg">
     
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@1,700;1,900&family=Inter:wght@300;400;500;600;700;800&family=Poppins:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -20,6 +25,8 @@
             -webkit-font-smoothing: antialiased;
             letter-spacing: -0.01em;
             width: 100%;
+            background-color: #0f172a;
+            color: #f8fafc;
         }
         
         .font-serif-elegant {
@@ -42,11 +49,50 @@
             display: none;
         }
 
+        /* Initial Splash Animation */
+        @keyframes splashPulse {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.05); opacity: 1; filter: drop-shadow(0 0 25px rgba(56, 189, 248, 0.5)); }
+        }
 
+        @keyframes progressLoading {
+            0% { width: 0%; }
+            50% { width: 70%; }
+            100% { width: 100%; }
+        }
+
+        .splash-icon-glow {
+            animation: splashPulse 2.5s ease-in-out infinite;
+        }
+
+        .splash-bar {
+            animation: progressLoading 2s ease-in-out infinite;
+        }
     </style>
 </head>
 <body>
-    <div id="root"></div>
+    <div id="root">
+        <!-- Initial Mobile & Desktop Splash Screen before React Hydration -->
+        <div style="min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at center, #1e1b4b 0%, #0f172a 70%); color: #ffffff; text-align: center; padding: 20px; box-sizing: border-box;">
+            <div style="position: relative; margin-bottom: 24px;">
+                <img src="/pwa-512x512.svg" alt="RUANG DIGITAL BK Logo" class="splash-icon-glow" style="width: 120px; height: 120px; border-radius: 28px; box-shadow: 0 20px 40px rgba(0,0,0,0.6);" />
+            </div>
+            
+            <h1 style="font-size: 26px; font-weight: 900; letter-spacing: -0.02em; margin: 0 0 8px 0; background: linear-gradient(135deg, #ffffff 0%, #7dd3fc 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+                RUANG DIGITAL BK
+            </h1>
+            
+            <p style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.25em; margin: 0 0 28px 0;">
+                Portal Administrasi Konseling Digital
+            </p>
+
+            <div style="width: 140px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; position: relative;">
+                <div class="splash-bar" style="height: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8); border-radius: 99px;"></div>
+            </div>
+            
+            <span style="font-size: 10px; color: #64748b; font-weight: 600; margin-top: 14px; letter-spacing: 0.05em;">Memuat Sistem...</span>
+        </div>
+    </div>
     <script type="module" src="/index.tsx"></script>
 </body>
 </html>

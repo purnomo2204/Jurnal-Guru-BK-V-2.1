@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { ViewMode, Student, CounselingLog, CounselingType, CounselingAspect, CounselingStatus, TeacherData, CounselingGroup, ServiceComponent } from '../types';
 import { formatAcademicTitle } from '../src/lib/nameFormatter';
-import { Send, ArrowLeft, Eye, X, Plus, Filter, Calendar, Clock, BookOpen, Activity, CheckCircle2, Edit, Trash2, Sparkles, Loader2, HeartHandshake, Users, Info, Briefcase, UserCheck, UserPlus, FileText, UserMinus, Layers, ExternalLink, Target, Focus, XCircle } from 'lucide-react';
+import { Send, ArrowLeft, Eye, X, Plus, Filter, Calendar, Clock, BookOpen, Activity, CheckCircle2, Edit, Trash2, Sparkles, Loader2, HeartHandshake, Users, Info, Briefcase, UserCheck, UserPlus, FileText, UserMinus, Layers, ExternalLink, Target, Focus, XCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { AnimatePresence, motion } from "motion/react";
 import FormActions from './FormActions';
 import { useFormDraft } from '../hooks/useFormDraft';
@@ -29,6 +29,8 @@ const CounselingManagement: React.FC<{ view: ViewMode; setView: (v: ViewMode) =>
   const [filterType, setFilterType] = useState<string>('Semua Strategi');
   const [inputClassFilter, setInputClassFilter] = useState<string>(''); 
   const [selectedClasses, setSelectedClasses] = useState<string[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 16;
 
   const toggleSelectedClass = (className: string) => {
     setSelectedClasses(prev => prev.includes(className) ? prev.filter(c => c !== className) : [...prev, className]);
@@ -42,8 +44,44 @@ const CounselingManagement: React.FC<{ view: ViewMode; setView: (v: ViewMode) =>
     if (inputClassFilter) {
       filtered = filtered.filter(log => log.className === inputClassFilter);
     }
-    return filtered;
+    
+    // Sort descending by date and time
+    return [...filtered].sort((a, b) => {
+      const dateTimeA = `${a.date}T${a.startTime || '00:00'}`;
+      const dateTimeB = `${b.date}T${b.startTime || '00:00'}`;
+      return dateTimeB.localeCompare(dateTimeA);
+    });
   }, [logs, filterType, inputClassFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredDisplayLogs.length / itemsPerPage));
+  const validCurrentPage = Math.min(currentPage, totalPages);
+
+  const paginatedLogs = useMemo(() => {
+    const startIndex = (validCurrentPage - 1) * itemsPerPage;
+    return filteredDisplayLogs.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredDisplayLogs, validCurrentPage, itemsPerPage]);
+
+  const getPageNumbers = (current: number, total: number) => {
+    const pages: (number | string)[] = [];
+    if (total <= 7) {
+      for (let i = 1; i <= total; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (current > 3) {
+        pages.push("...");
+      }
+      const start = Math.max(2, current - 1);
+      const end = Math.min(total - 1, current + 1);
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+      if (current < total - 2) {
+        pages.push("...");
+      }
+      pages.push(total);
+    }
+    return pages;
+  };
   
   const [formData, setFormData, clearFormData] = useFormDraft<Partial<CounselingLog>>("draft_counseling_form", {
     date: new Date().toISOString().split('T')[0],
@@ -554,14 +592,14 @@ const CounselingManagement: React.FC<{ view: ViewMode; setView: (v: ViewMode) =>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center bg-white border border-slate-200 rounded-lg px-2 py-1.5 shadow-sm">
             <Filter className="w-3.5 h-3.5 text-blue-600 mr-1.5" />
-            <select value={inputClassFilter} onChange={e => setInputClassFilter(e.target.value)} className="bg-transparent border-none text-[8px] font-black text-slate-800 uppercase tracking-widest outline-none appearance-none">
+            <select value={inputClassFilter} onChange={e => { setInputClassFilter(e.target.value); setCurrentPage(1); }} className="bg-transparent border-none text-[8px] font-black text-slate-800 uppercase tracking-widest outline-none appearance-none">
               <option value="">SEMUA KELAS</option>
               {availableClasses.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
           <div className="flex items-center bg-white border border-slate-200 rounded-lg px-2 py-1.5 shadow-sm">
             <Filter className="w-3.5 h-3.5 text-blue-600 mr-1.5" />
-            <select value={filterType} onChange={e => setFilterType(e.target.value)} className="bg-transparent border-none text-[8px] font-black text-slate-800 uppercase tracking-widest outline-none appearance-none">
+            <select value={filterType} onChange={e => { setFilterType(e.target.value); setCurrentPage(1); }} className="bg-transparent border-none text-[8px] font-black text-slate-800 uppercase tracking-widest outline-none appearance-none">
               <option value="Semua Strategi">Semua Strategi</option>
               <option value="Bimbingan Klasikal">Bimbingan Klasikal</option>
               <option value="Bimbingan Kelompok">Bimbingan Kelompok</option>
@@ -600,7 +638,7 @@ const CounselingManagement: React.FC<{ view: ViewMode; setView: (v: ViewMode) =>
                 <tr><td colSpan={6} className="p-10 text-center text-slate-500 italic text-[10px]">Belum ada catatan.</td></tr>
               ) : (
                 <AnimatePresence>
-                {filteredDisplayLogs.map(log => {
+                {paginatedLogs.map(log => {
                 const isKlasikalRow = log.type === 'Bimbingan Klasikal';
                 const isKelompokRow = log.type === 'Bimbingan Kelompok' || log.type === 'Konseling Kelompok';
 
@@ -672,6 +710,75 @@ const CounselingManagement: React.FC<{ view: ViewMode; setView: (v: ViewMode) =>
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Controls */}
+        {filteredDisplayLogs.length > 0 && (
+          <div className="px-4 py-4 bg-slate-50/80 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              Menampilkan <span className="font-black text-slate-800">{(validCurrentPage - 1) * itemsPerPage + 1}</span> - <span className="font-black text-slate-800">{Math.min(validCurrentPage * itemsPerPage, filteredDisplayLogs.length)}</span> dari <span className="font-black text-blue-600">{filteredDisplayLogs.length}</span> Arsip
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap justify-center">
+              <button
+                onClick={() => setCurrentPage(1)}
+                disabled={validCurrentPage === 1}
+                className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-white disabled:cursor-not-allowed transition-all shadow-sm"
+                title="Halaman Pertama"
+              >
+                <ChevronsLeft className="w-4 h-4" />
+              </button>
+
+              <button
+                onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                disabled={validCurrentPage === 1}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-bold text-[10px] uppercase tracking-wider disabled:opacity-30 disabled:hover:bg-white disabled:cursor-not-allowed transition-all shadow-sm"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Kembali</span>
+              </button>
+
+              <div className="flex items-center gap-1 px-1">
+                {getPageNumbers(validCurrentPage, totalPages).map((page, index) =>
+                  typeof page === "number" ? (
+                    <button
+                      key={index}
+                      onClick={() => setCurrentPage(page)}
+                      className={`min-w-[32px] h-8 px-2.5 rounded-xl font-black text-[10px] transition-all shadow-sm ${
+                        validCurrentPage === page
+                          ? "bg-blue-600 text-white shadow-md shadow-blue-500/20 scale-105"
+                          : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  ) : (
+                    <span key={index} className="px-1 text-slate-400 font-black text-[10px]">
+                      ...
+                    </span>
+                  )
+                )}
+              </div>
+
+              <button
+                onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                disabled={validCurrentPage >= totalPages}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-bold text-[10px] uppercase tracking-wider disabled:opacity-30 disabled:hover:bg-white disabled:cursor-not-allowed transition-all shadow-sm"
+              >
+                <span>Berikutnya</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+
+              <button
+                onClick={() => setCurrentPage(totalPages)}
+                disabled={validCurrentPage >= totalPages}
+                className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-white disabled:cursor-not-allowed transition-all shadow-sm"
+                title="Halaman Terakhir"
+              >
+                <ChevronsRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {previewLog && (

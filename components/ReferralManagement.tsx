@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { ViewMode, Student, Referral, TeacherData } from '../types';
+import Pagination from './Pagination';
 import { ArrowLeft, Plus, Trash2, Search, Share2, CheckCircle2, Clock, FileText, Download, Printer, X, Eye, Building2, UserCheck } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -51,6 +52,19 @@ const ReferralManagement: React.FC<ReferralManagementProps> = ({ setView, studen
       return matchesSearch && matchesClass;
     }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [referrals, students, searchTerm, selectedClass]);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
+  const totalPages = Math.max(1, Math.ceil(filteredReferrals.length / itemsPerPage));
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedClass]);
+
+  const paginatedReferrals = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredReferrals.slice(start, start + itemsPerPage);
+  }, [filteredReferrals, currentPage]);
 
   const generateRecapReport = async () => {
     if (filteredReferrals.length === 0) {
@@ -502,12 +516,12 @@ const ReferralManagement: React.FC<ReferralManagementProps> = ({ setView, studen
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {filteredReferrals.length === 0 ? (
+              {paginatedReferrals.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="p-8 text-center text-slate-400 text-xs italic">Belum ada data rujukan.</td>
                 </tr>
               ) : (
-                filteredReferrals.map(referral => {
+                paginatedReferrals.map(referral => {
                   const student = students.find(s => s.id === referral.studentId);
                   return (
                     <tr key={referral.id} className="hover:bg-slate-50/50 transition-colors group">
@@ -558,6 +572,16 @@ const ReferralManagement: React.FC<ReferralManagementProps> = ({ setView, studen
             </tbody>
           </table>
         </div>
+
+        <div className="p-4 border-t border-slate-100">
+          <Pagination 
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+            totalItems={filteredReferrals.length}
+            itemsPerPage={15}
+          />
+        </div>
       </div>
 
       {/* Recap Print Preview Modal */}
@@ -604,7 +628,12 @@ const ReferralManagement: React.FC<ReferralManagementProps> = ({ setView, studen
                     <h1 className="text-xl font-bold uppercase tracking-wide">{teacherData.govOrFoundation || 'PEMERINTAH DAERAH'}</h1>
                     <h2 className="text-xl font-bold uppercase tracking-wide">{teacherData.deptOrFoundation || 'DINAS PENDIDIKAN'}</h2>
                     <h3 className="text-2xl font-black uppercase tracking-widest">{teacherData.school || 'NAMA SEKOLAH'}</h3>
-                    <p className="text-sm">{teacherData.schoolAddress || 'Alamat Lengkap Sekolah'}</p>
+                    <p className="text-sm">
+                      {teacherData.schoolAddress || 'Alamat Lengkap Sekolah'}
+                      {teacherData.schoolPhone ? ` | Telp: ${teacherData.schoolPhone}` : ''}
+                      {teacherData.schoolWebsite ? ` | Web: ${teacherData.schoolWebsite}` : ''}
+                      {teacherData.schoolEmail ? ` | Email: ${teacherData.schoolEmail}` : ''}
+                    </p>
                   </div>
                   {teacherData.logoSchool ? (
                     <img src={teacherData.logoSchool} alt="Logo Sekolah" className="w-24 h-24 object-contain" />

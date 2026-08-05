@@ -4,7 +4,7 @@ import { ViewMode } from '../types';
 import { 
   X, UserCircle, Wifi, Users, FileEdit, 
   History, FileBarChart, HardDrive, ChevronRight, HelpCircle, ArrowUpRight,
-  ShieldCheck, Cloud, Settings, Layout, MousePointer2, Sparkles, Database
+  ShieldCheck, Cloud, Settings, Layout, MousePointer2, Sparkles, Database, Bot
 } from 'lucide-react';
 
 interface UsageGuideProps {
@@ -215,6 +215,67 @@ const UsageGuide: React.FC<UsageGuideProps> = ({ isOpen, onClose, onNavigate }) 
                       >
                         Buka Pengaturan Cloud
                       </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Bagian 4: Fitur Unggulan & Asisten AI */}
+            <div className="space-y-6 md:col-span-2 mt-4 text-left">
+              <div className="flex items-center gap-3 mb-4">
+                 <div className="p-2 bg-blue-50 rounded-lg text-blue-600"><Sparkles className="w-4 h-4 text-blue-500 animate-pulse" /></div>
+                 <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest">Tahap 4: Sistem Akun & Asisten AI Duta (Baru ✨)</h3>
+              </div>
+              <div className="p-6 rounded-2xl bg-blue-50/50 border border-blue-100 shadow-sm">
+                <p className="text-xs text-slate-600 mb-6 leading-relaxed">
+                  Aplikasi RUANG DIGITAL BK telah dilengkapi dengan integrasi keamanan multi-user mutakhir dan Asisten AI pintar untuk mengoptimalkan kinerja bimbingan konseling Anda secara cerdas.
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Akun */}
+                  <div className="p-5 rounded-xl bg-white border border-blue-100 shadow-xs space-y-4">
+                    <div className="flex items-center gap-2">
+                       <ShieldCheck className="w-5 h-5 text-blue-600" />
+                       <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest">Portal & Jenis Akun Guru</h4>
+                    </div>
+                    <ul className="space-y-4 text-[11px] text-slate-600 leading-relaxed font-medium">
+                      <li className="flex gap-2">
+                        <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5"></span>
+                        <div>
+                          <strong className="text-slate-800 font-bold">Akun Standar (Aktif Penuh):</strong> Memerlukan peninjauan dan persetujuan manual dari Administrator melalui dashboard <strong>"Persetujuan Akun"</strong>. Ditandai dengan badge lencana hijau <span className="text-[9px] font-black uppercase text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded-md border border-emerald-200">AKTIF PENUH</span>.
+                        </div>
+                      </li>
+                      <li className="flex gap-2">
+                        <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5"></span>
+                        <div>
+                          <strong className="text-slate-800 font-bold">Akun Uji Coba (Trial 30 Hari):</strong> Aktif seketika setelah pendaftaran untuk masa operasional 30 hari tanpa memerlukan persetujuan admin. Ditandai dengan lencana kuning <span className="text-[9px] font-black uppercase text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded-md border border-amber-200 font-extrabold">UJI COBA</span>.
+                        </div>
+                      </li>
+                      <li className="flex gap-2">
+                        <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-slate-400 mt-1.5"></span>
+                        <div>
+                          <strong className="text-slate-800 font-bold">Status Akun Menunggu & Ditolak:</strong> Akun baru dalam antrean peninjauan dilabeli dengan lencana abu-abu <span className="text-[9px] font-black uppercase text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded-md border border-slate-200 font-extrabold">MENUNGGU</span> sedangkan akun yang ditolak berlabel merah <span className="text-[9px] font-black uppercase text-rose-800 bg-rose-50 px-1.5 py-0.5 rounded-md border border-rose-200 font-extrabold">DITOLAK</span>.
+                        </div>
+                      </li>
+                    </ul>
+                  </div>
+
+                  {/* Duta Asisten */}
+                  <div className="p-5 rounded-xl bg-gradient-to-br from-slate-900 to-slate-950 text-white border border-slate-800 shadow-xl space-y-4 text-left">
+                    <div className="flex items-center gap-2">
+                       <div className="w-8 h-8 rounded-full bg-blue-600/20 flex items-center justify-center border border-blue-500/30">
+                         <Bot className="w-4 h-4 text-blue-400 animate-pulse" />
+                       </div>
+                       <h4 className="text-xs font-black text-white uppercase tracking-widest">Asisten AI "DUTA"</h4>
+                    </div>
+                    <p className="text-[11px] text-slate-300 leading-relaxed font-medium">
+                      Duta adalah asisten kecerdasan buatan (GenAI Copilot) yang dirancang khusus untuk memandu dan mempermudah pengujian, pengisian pangkalan data, dan administrasi bimbingan konseling Anda.
+                    </p>
+                    <div className="p-3 bg-slate-950/80 border border-slate-800 rounded-lg text-[10px] text-slate-400 font-mono space-y-1.5 leading-relaxed">
+                      <p className="font-bold text-blue-400 uppercase tracking-widest text-[8px]">💡 CARA BERBICARA DENGAN DUTA:</p>
+                      <p className="text-slate-200">1. Klik tombol bulat 'Duta' yang melayang di pojok kanan bawah layar.</p>
+                      <p className="text-slate-200">2. Ajukan pertanyaan seputar regulasi BK, bimbingan klasikal, teknik konseling, atau pembuatan LPJ.</p>
+                      <p className="text-slate-200">3. Duta akan menganalisis data secara aman di sisi server menggunakan Google Gemini.</p>
                     </div>
                   </div>
                 </div>

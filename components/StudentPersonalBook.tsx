@@ -29,6 +29,8 @@ interface StudentPersonalBookProps {
   onDelete: (id: string) => void;
   onAddAchievement: (achievement: Achievement) => void;
   onAddViolation: (violation: Violation) => void;
+  onUpdateViolation: (violation: Violation) => void;
+  onDeleteViolation: (id: string) => void;
   onAddReportMutation: (data: ReportAndMutation) => void;
   onUpdateReportMutation: (data: ReportAndMutation) => void;
   googleFormUrl: string;
@@ -65,11 +67,12 @@ const WhatsAppLink = ({ phone, className }: { phone?: string, className?: string
 };
 
 const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({ 
-  student: activeStudent, students, counselingLogs, achievements, violations, eventLogs, attendanceRecords, akpdResponses, akpdQuestions, homeVisits, tdaRecords, reportAndMutations, setView, teacherData, onUpdate, onDelete, onAddAchievement, onAddViolation, onAddReportMutation, onUpdateReportMutation, googleFormUrl, onSelectStudent, onDownloadExcelTemplate, onUploadExcel, onSelectStudent: onSelectStudentProp
+  student: activeStudent, students, counselingLogs, achievements, violations, eventLogs, attendanceRecords, akpdResponses, akpdQuestions, homeVisits, tdaRecords, reportAndMutations, setView, teacherData, onUpdate, onDelete, onAddAchievement, onAddViolation, onUpdateViolation, onDeleteViolation, onAddReportMutation, onUpdateReportMutation, googleFormUrl, onSelectStudent, onDownloadExcelTemplate, onUploadExcel, onSelectStudent: onSelectStudentProp
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [showAchievementForm, setShowAchievementForm] = useState(false);
   const [showViolationForm, setShowViolationForm] = useState(false);
+  const [editingViolationId, setEditingViolationId] = useState<string | null>(null);
   const [showReportMutationForm, setShowReportMutationForm] = useState(false);
   const [showSemester1Form, setShowSemester1Form] = useState(false);
   const [showSemester2Form, setShowSemester2Form] = useState(false);
@@ -111,6 +114,7 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
   const studentCounselingLogs = useMemo(() => counselingLogs.filter(log => log.studentId === student?.id), [counselingLogs, student]);
   const studentViolations = useMemo(() => violations.filter(v => v.studentId === student?.id), [violations, student]);
   const studentAchievements = useMemo(() => achievements.filter(a => a.studentId === student?.id), [achievements, student]);
+  const studentEventLogs = useMemo(() => eventLogs.filter(e => e.studentId === student?.id), [eventLogs, student]);
   const studentAttendance = useMemo(() => attendanceRecords.filter(r => r.studentId === student?.id), [attendanceRecords, student]);
 
   // Sync local state when activeStudent prop changes
@@ -389,12 +393,24 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
         return;
       }
 
-      onAddViolation({
-        ...violationData,
-        id: Date.now().toString(),
-        studentId: student.id
-      } as Violation);
+      if (editingViolationId) {
+        onUpdateViolation({
+          ...violationData,
+          id: editingViolationId,
+          studentId: student.id
+        } as Violation);
+        showToast('Catatan kasus berhasil diperbarui');
+      } else {
+        onAddViolation({
+          ...violationData,
+          id: Date.now().toString(),
+          studentId: student.id
+        } as Violation);
+        showToast('Catatan kasus berhasil ditambahkan');
+      }
+      
       setShowViolationForm(false);
+      setEditingViolationId(null);
       setViolationData({
         date: new Date().toISOString().split('T')[0],
         violation: '',
@@ -402,10 +418,22 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
         actionTaken: '',
         description: ''
       });
-      showToast('Catatan kasus berhasil ditambahkan');
     } catch (error) {
-      console.error('Error adding violation:', error);
-      showToast('Gagal menambahkan catatan kasus');
+      console.error('Error saving violation:', error);
+      showToast('Gagal menyimpan catatan kasus');
+    }
+  };
+
+  const startEditViolation = (vio: Violation) => {
+    setEditingViolationId(vio.id);
+    setViolationData(vio);
+    setShowViolationForm(true);
+  };
+
+  const handleDeleteViolationClick = (id: string) => {
+    if (confirm('Apakah Anda yakin ingin menghapus catatan kasus ini?')) {
+      onDeleteViolation(id);
+      showToast('Catatan kasus berhasil dihapus');
     }
   };
 
@@ -1087,7 +1115,12 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                                         <h1 style={{ fontSize: '12pt', margin: 0, textTransform: 'uppercase', lineHeight: '1.2', textAlign: 'center' }}>{teacherData.govOrFoundation?.trim() || "PEMERINTAH DAERAH"}</h1>
                                         <h1 style={{ fontSize: '12pt', margin: 0, textTransform: 'uppercase', lineHeight: '1.2', textAlign: 'center' }}>{teacherData.deptOrFoundation?.trim() || "DINAS PENDIDIKAN"}</h1>
                                         <h2 className="school-name" style={{ fontSize: '14pt', margin: '2px 0', textTransform: 'uppercase', letterSpacing: '1px', lineHeight: '1.2', textAlign: 'center' }}>{teacherData.school?.trim() || "NAMA SEKOLAH"}</h2>
-                                        <p className="school-address" style={{ fontSize: '10pt', margin: '10px 0 0 0', fontStyle: 'normal', lineHeight: '1.2', textAlign: 'center', fontWeight: 'normal' }}>{teacherData.schoolAddress?.trim() || "Alamat Lengkap Sekolah"}</p>
+                                        <p className="school-address" style={{ fontSize: '10pt', margin: '10px 0 0 0', fontStyle: 'normal', lineHeight: '1.2', textAlign: 'center', fontWeight: 'normal' }}>
+                                            {teacherData.schoolAddress?.trim() || "Alamat Lengkap Sekolah"}
+                                            {teacherData.schoolPhone ? ` | Telp: ${teacherData.schoolPhone}` : ''}
+                                            {teacherData.schoolWebsite ? ` | Web: ${teacherData.schoolWebsite}` : ''}
+                                            {teacherData.schoolEmail ? ` | Email: ${teacherData.schoolEmail}` : ''}
+                                        </p>
                                     </td>
                                     <td style={{ width: '80px', verticalAlign: 'middle', textAlign: 'center' }}>
                                         {teacherData.logoSchool && <img src={teacherData.logoSchool} style={{ width: '60px', height: '60px', objectFit: 'contain' }} className="mx-auto" />}
@@ -1120,14 +1153,21 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                                                 <table className="layout-table w-full" style={{ fontSize: '12pt' }}>
                                                     <tbody>
                                                         <tr><td style={{ padding: '2px 0', width: '180px' }}>Nama Lengkap</td><td style={{ width: '16px' }}>:</td><td style={{ fontWeight: 'bold', textTransform: 'uppercase' }}>{student.name}</td></tr>
+                                                        <tr><td style={{ padding: '2px 0' }}>Nama Panggilan</td><td>:</td><td>{student.nickname || '-'}</td></tr>
                                                         <tr><td style={{ padding: '2px 0' }}>NIS / NISN</td><td>:</td><td>{student.nis || '-'} / {student.nisn || '-'}</td></tr>
                                                         <tr><td style={{ padding: '2px 0' }}>Jenis Kelamin</td><td>:</td><td>{student.gender}</td></tr>
                                                         <tr><td style={{ padding: '2px 0' }}>Tempat, Tgl Lahir</td><td>:</td><td>{student.birthPlace || '-'}, {formatDateIndo(student.birthDate)}</td></tr>
                                                         <tr><td style={{ padding: '2px 0' }}>Agama</td><td>:</td><td>{student.religion || '-'}</td></tr>
                                                         <tr><td style={{ padding: '2px 0' }}>Golongan Darah</td><td>:</td><td>{student.bloodType || '-'}</td></tr>
+                                                        <tr><td style={{ padding: '2px 0' }}>Tinggi / Berat Badan</td><td>:</td><td>{student.height ? `${student.height} cm` : '-'} / {student.weight ? `${student.weight} kg` : '-'}</td></tr>
+                                                        <tr><td style={{ padding: '2px 0' }}>Anak Ke / Dari</td><td>:</td><td>{student.birthOrder ? `Anak ke-${student.birthOrder}` : '-'} {student.siblingsCount ? `dari ${student.siblingsCount} bersaudara` : ''}</td></tr>
+                                                        <tr><td style={{ padding: '2px 0' }}>Sekolah Asal</td><td>:</td><td>{student.previousSchool || '-'}</td></tr>
                                                         <tr><td style={{ padding: '2px 0' }}>No. WA / HP</td><td>:</td><td>{student.phone || '-'}</td></tr>
                                                         <tr><td style={{ padding: '2px 0' }}>Kelas / No. Absen</td><td>:</td><td>{student.className} / {student.attendanceNumber || '-'}</td></tr>
-                                                        <tr><td style={{ padding: '2px 0', verticalAlign: 'top' }}>Alamat</td><td style={{ verticalAlign: 'top' }}>:</td><td>{student.address || '-'}</td></tr>
+                                                        <tr><td style={{ padding: '2px 0' }}>Wali Kelas</td><td>:</td><td>{student.homeroomTeacher || '-'}</td></tr>
+                                                        <tr><td style={{ padding: '2px 0' }}>Status Anak</td><td>:</td><td>{student.childStatus || '-'}</td></tr>
+                                                        <tr><td style={{ padding: '2px 0', verticalAlign: 'top' }}>Alamat</td><td style={{ verticalAlign: 'top' }}>:</td><td>{student.address || '-'} {student.domicile ? `(${student.domicile})` : ''}</td></tr>
+                                                        <tr><td style={{ padding: '2px 0' }}>Catatan Kesehatan</td><td>:</td><td>{student.specialHealthNote || '-'}</td></tr>
                                                     </tbody>
                                                 </table>
                                             </td>
@@ -1142,9 +1182,14 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                                 <table className="layout-table w-full" style={{ fontSize: '12pt' }}>
                                     <tbody>
                                         <tr><td style={{ padding: '2px 0', width: '180px' }}>Nama Ayah / Ibu</td><td style={{ width: '16px' }}>:</td><td style={{ fontWeight: 'bold' }}>{student.fatherName || '-'} / {student.motherName || '-'}</td></tr>
+                                        <tr><td style={{ padding: '2px 0' }}>Alamat Ayah / Ibu</td><td>:</td><td>{student.fatherAddress || student.motherAddress || student.parentAddress || '-'}</td></tr>
+                                        <tr><td style={{ padding: '2px 0' }}>No. HP Ayah / Ibu</td><td>:</td><td>{student.fatherPhone || '-'} / {student.motherPhone || '-'}</td></tr>
                                         <tr><td style={{ padding: '2px 0' }}>Pekerjaan Ayah / Ibu</td><td>:</td><td>{student.fatherJob || '-'} / {student.motherJob || '-'}</td></tr>
-                                        <tr><td style={{ padding: '2px 0' }}>Alamat Orang Tua</td><td>:</td><td>{student.parentAddress || '-'}</td></tr>
-                                        <tr><td style={{ padding: '2px 0' }}>Nomor Telepon / WA orang tua</td><td>:</td><td>{student.parentPhoneWA || '-'}</td></tr>
+                                        <tr><td style={{ padding: '2px 0' }}>Pendidikan Ayah / Ibu</td><td>:</td><td>{student.fatherEducation || '-'} / {student.motherEducation || '-'}</td></tr>
+                                        <tr><td style={{ padding: '2px 0' }}>Agama Ayah / Ibu</td><td>:</td><td>{student.fatherReligion || '-'} / {student.motherReligion || '-'}</td></tr>
+                                        {student.guardianName && (
+                                            <tr><td style={{ padding: '2px 0' }}>Wali Siswa</td><td>:</td><td>{student.guardianName} ({student.guardianStatus || 'Wali'}) - HP: {student.guardianPhone || '-'}, Pekerjaan: {student.guardianJob || '-'}, Alamat: {student.guardianAddress || '-'}</td></tr>
+                                        )}
                                         <tr><td style={{ padding: '2px 0' }}>Tinggal Bersama</td><td>:</td><td>{student.livingWith || '-'}</td></tr>
                                     </tbody>
                                 </table>
@@ -1202,16 +1247,17 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
 
                             {/* E. TDA */}
                             <section className="space-y-2 avoid-break">
-                                <h3 className="text-lg font-black uppercase border-b-2 border-black pb-1">E. TES DIAGNOSTIK AWAL (TDA)</h3>
+                                <h3 className="text-lg font-black uppercase border-b-2 border-black pb-1">E. TES DIAGNOSTIK AWAL</h3>
                                 {(() => {
                                     const tda = tdaRecords.find(r => r.studentId === student.id);
-                                    if (!tda) return <p className="text-base italic">Belum ada data TDA.</p>;
+                                    if (!tda) return <p className="text-base italic">Belum ada data TES DIAGNOSTIK AWAL.</p>;
                                     return (
                                         <table className="w-full text-base border-collapse border border-black">
                                             <tbody>
                                                 <tr><td className="border border-black p-1 font-bold w-48">Gaya Belajar</td><td className="border border-black p-1">{tda.learningStyle}</td></tr>
                                                 <tr><td className="border border-black p-1 font-bold">Kepribadian (MBTI)</td><td className="border border-black p-1">{tda.personalityType}</td></tr>
                                                 <tr><td className="border border-black p-1 font-bold">Kecerdasan Majemuk</td><td className="border border-black p-1">{tda.multipleIntelligences}</td></tr>
+                                                <tr><td className="border border-black p-1 font-bold">IQ</td><td className="border border-black p-1">{tda.iq || '-'}</td></tr>
                                                 <tr><td className="border border-black p-1 font-bold">Bakat Minat</td><td className="border border-black p-1">{tda.talentInterest}</td></tr>
                                                 <tr><td className="border border-black p-1 font-bold">Kunci Karier</td><td className="border border-black p-1">{tda.careerKey}</td></tr>
                                             </tbody>
@@ -1257,7 +1303,7 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                                 <section className="space-y-2">
                                     <h3 className="text-lg font-black uppercase border-b-2 border-black pb-1">G. PRESTASI</h3>
                                     <div className="space-y-1">
-                                        {achievements.length > 0 ? achievements.map(ach => (
+                                        {studentAchievements.length > 0 ? studentAchievements.map(ach => (
                                             <div key={ach.id} className="text-base">[{ach.date}] {ach.achievement}</div>
                                         )) : <p className="text-base italic">Tidak ada data.</p>}
                                     </div>
@@ -1265,7 +1311,7 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                                 <section className="space-y-2">
                                     <h3 className="text-lg font-black uppercase border-b-2 border-black pb-1">H. KASUS</h3>
                                     <div className="space-y-1">
-                                        {violations.length > 0 ? violations.map(vio => (
+                                        {studentViolations.length > 0 ? studentViolations.map(vio => (
                                             <div key={vio.id} className="text-base">[{vio.date}] {vio.violation}</div>
                                         )) : <p className="text-base italic">Tidak ada data.</p>}
                                     </div>
@@ -1351,7 +1397,12 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                                 <h1 style={{ fontSize: '12pt', margin: 0, textTransform: 'uppercase', lineHeight: '1.2', textAlign: 'center' }}>{teacherData.govOrFoundation?.trim() || "PEMERINTAH DAERAH"}</h1>
                                 <h1 style={{ fontSize: '12pt', margin: 0, textTransform: 'uppercase', lineHeight: '1.2', textAlign: 'center' }}>{teacherData.deptOrFoundation?.trim() || "DINAS PENDIDIKAN"}</h1>
                                 <h2 className="school-name" style={{ fontSize: '14pt', margin: '2px 0', textTransform: 'uppercase', letterSpacing: '1px', lineHeight: '1.2', textAlign: 'center' }}>{teacherData.school?.trim() || "NAMA SEKOLAH"}</h2>
-                                <p className="school-address" style={{ fontSize: '10pt', margin: '10px 0 0 0', fontStyle: 'normal', lineHeight: '1.2', textAlign: 'center', fontWeight: 'normal' }}>{teacherData.schoolAddress?.trim() || "Alamat Lengkap Sekolah"}</p>
+                                <p className="school-address" style={{ fontSize: '10pt', margin: '10px 0 0 0', fontStyle: 'normal', lineHeight: '1.2', textAlign: 'center', fontWeight: 'normal' }}>
+                                    {teacherData.schoolAddress?.trim() || "Alamat Lengkap Sekolah"}
+                                    {teacherData.schoolPhone ? ` | Telp: ${teacherData.schoolPhone}` : ''}
+                                    {teacherData.schoolWebsite ? ` | Web: ${teacherData.schoolWebsite}` : ''}
+                                    {teacherData.schoolEmail ? ` | Email: ${teacherData.schoolEmail}` : ''}
+                                </p>
                             </td>
                             <td style={{ width: '80px', verticalAlign: 'middle', textAlign: 'center' }}>
                                 {teacherData.logoSchool && <img src={teacherData.logoSchool} style={{ width: '60px', height: '60px', objectFit: 'contain' }} className="mx-auto" />}
@@ -1395,14 +1446,21 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                                         <table className="layout-table w-full" style={{ fontSize: '12pt' }}>
                                             <tbody>
                                                 <tr><td style={{ padding: '2px 0', width: '180px' }}>Nama Lengkap</td><td style={{ width: '16px' }}>:</td><td style={{ fontWeight: 'bold', textTransform: 'uppercase' }}>{student.name}</td></tr>
+                                                <tr><td style={{ padding: '2px 0' }}>Nama Panggilan</td><td>:</td><td>{student.nickname || '-'}</td></tr>
                                                 <tr><td style={{ padding: '2px 0' }}>NIS / NISN</td><td>:</td><td>{student.nis || '-'} / {student.nisn || '-'}</td></tr>
                                                 <tr><td style={{ padding: '2px 0' }}>Jenis Kelamin</td><td>:</td><td>{student.gender}</td></tr>
                                                 <tr><td style={{ padding: '2px 0' }}>Tempat, Tgl Lahir</td><td>:</td><td>{student.birthPlace || '-'}, {formatDateIndo(student.birthDate)}</td></tr>
                                                 <tr><td style={{ padding: '2px 0' }}>Agama</td><td>:</td><td>{student.religion || '-'}</td></tr>
                                                 <tr><td style={{ padding: '2px 0' }}>Golongan Darah</td><td>:</td><td>{student.bloodType || '-'}</td></tr>
+                                                <tr><td style={{ padding: '2px 0' }}>Tinggi / Berat Badan</td><td>:</td><td>{student.height ? `${student.height} cm` : '-'} / {student.weight ? `${student.weight} kg` : '-'}</td></tr>
+                                                <tr><td style={{ padding: '2px 0' }}>Anak Ke / Dari</td><td>:</td><td>{student.birthOrder ? `Anak ke-${student.birthOrder}` : '-'} {student.siblingsCount ? `dari ${student.siblingsCount} bersaudara` : ''}</td></tr>
+                                                <tr><td style={{ padding: '2px 0' }}>Sekolah Asal</td><td>:</td><td>{student.previousSchool || '-'}</td></tr>
                                                 <tr><td style={{ padding: '2px 0' }}>No. WA / HP</td><td>:</td><td>{student.phone || '-'}</td></tr>
                                                 <tr><td style={{ padding: '2px 0' }}>Kelas / No. Absen</td><td>:</td><td>{student.className} / {student.attendanceNumber || '-'}</td></tr>
-                                                <tr><td style={{ padding: '2px 0', verticalAlign: 'top' }}>Alamat</td><td style={{ verticalAlign: 'top' }}>:</td><td>{student.address || '-'}</td></tr>
+                                                <tr><td style={{ padding: '2px 0' }}>Wali Kelas</td><td>:</td><td>{student.homeroomTeacher || '-'}</td></tr>
+                                                <tr><td style={{ padding: '2px 0' }}>Status Anak</td><td>:</td><td>{student.childStatus || '-'}</td></tr>
+                                                <tr><td style={{ padding: '2px 0', verticalAlign: 'top' }}>Alamat</td><td style={{ verticalAlign: 'top' }}>:</td><td>{student.address || '-'} {student.domicile ? `(${student.domicile})` : ''}</td></tr>
+                                                <tr><td style={{ padding: '2px 0' }}>Catatan Kesehatan</td><td>:</td><td>{student.specialHealthNote || '-'}</td></tr>
                                             </tbody>
                                         </table>
                                     </td>
@@ -1416,9 +1474,14 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                         <table className="layout-table w-full" style={{ fontSize: '12pt' }}>
                             <tbody>
                                 <tr><td style={{ width: '180px' }}>Nama Ayah / Ibu</td><td style={{ width: '16px' }}>:</td><td style={{ fontWeight: 'bold' }}>{student.fatherName || '-'} / {student.motherName || '-'}</td></tr>
+                                <tr><td>Alamat Ayah / Ibu</td><td>:</td><td>{student.fatherAddress || student.motherAddress || student.parentAddress || '-'}</td></tr>
+                                <tr><td>No. HP Ayah / Ibu</td><td>:</td><td>{student.fatherPhone || '-'} / {student.motherPhone || '-'}</td></tr>
                                 <tr><td>Pekerjaan Ayah / Ibu</td><td>:</td><td>{student.fatherJob || '-'} / {student.motherJob || '-'}</td></tr>
-                                <tr><td>Alamat Orang Tua</td><td>:</td><td>{student.parentAddress || '-'}</td></tr>
-                                <tr><td>Nomor Telepon / WA orang tua</td><td>:</td><td>{student.parentPhoneWA || '-'}</td></tr>
+                                <tr><td>Pendidikan Ayah / Ibu</td><td>:</td><td>{student.fatherEducation || '-'} / {student.motherEducation || '-'}</td></tr>
+                                <tr><td>Agama Ayah / Ibu</td><td>:</td><td>{student.fatherReligion || '-'} / {student.motherReligion || '-'}</td></tr>
+                                {student.guardianName && (
+                                    <tr><td>Wali Siswa</td><td>:</td><td>{student.guardianName} ({student.guardianStatus || 'Wali'}) - HP: {student.guardianPhone || '-'}, Pekerjaan: {student.guardianJob || '-'}, Alamat: {student.guardianAddress || '-'}</td></tr>
+                                )}
                                 <tr><td>Tinggal Bersama</td><td>:</td><td>{student.livingWith || '-'}</td></tr>
                             </tbody>
                         </table>
@@ -1463,16 +1526,17 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                     </section>
 
                     <section className="space-y-2 avoid-break">
-                        <h3 className="text-lg font-bold uppercase border-b border-black pb-1">E. TES DIAGNOSTIK AWAL (TDA)</h3>
+                        <h3 className="text-lg font-bold uppercase border-b border-black pb-1">E. TES DIAGNOSTIK AWAL</h3>
                         {(() => {
                             const tda = tdaRecords.find(r => r.studentId === student.id);
-                            if (!tda) return <p className="italic">Belum ada data TDA.</p>;
+                            if (!tda) return <p className="italic">Belum ada data TES DIAGNOSTIK AWAL.</p>;
                             return (
                                 <table className="w-full text-[11pt] border-collapse border border-black">
                                     <tbody>
                                         <tr><td className="border border-black p-1 font-bold w-48">Gaya Belajar</td><td className="border border-black p-1">{tda.learningStyle}</td></tr>
                                         <tr><td className="border border-black p-1 font-bold">Kepribadian (MBTI)</td><td className="border border-black p-1">{tda.personalityType}</td></tr>
                                         <tr><td className="border border-black p-1 font-bold">Kecerdasan Majemuk</td><td className="border border-black p-1">{tda.multipleIntelligences}</td></tr>
+                                        <tr><td className="border border-black p-1 font-bold">IQ</td><td className="border border-black p-1">{tda.iq || '-'}</td></tr>
                                         <tr><td className="border border-black p-1 font-bold">Bakat Minat</td><td className="border border-black p-1">{tda.talentInterest}</td></tr>
                                         <tr><td className="border border-black p-1 font-bold">Kunci Karier</td><td className="border border-black p-1">{tda.careerKey}</td></tr>
                                     </tbody>
@@ -1517,13 +1581,13 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                         <div className="grid grid-cols-2 gap-2">
                             <div>
                                 <h4 className="font-bold text-[11pt] mb-1 underline">Prestasi:</h4>
-                                {achievements.length > 0 ? achievements.map(ach => (
+                                {studentAchievements.length > 0 ? studentAchievements.map(ach => (
                                     <div key={ach.id} className="text-[10pt] mb-1">• {ach.achievement} ({ach.level})</div>
                                 )) : <p className="text-[10pt] italic">Tidak ada data.</p>}
                             </div>
                             <div>
                                 <h4 className="font-bold text-[11pt] mb-1 underline">Kasus:</h4>
-                                {violations.length > 0 ? violations.map(vio => (
+                                {studentViolations.length > 0 ? studentViolations.map(vio => (
                                     <div key={vio.id} className="text-[10pt] mb-1">• {vio.violation} ({vio.level})</div>
                                 )) : <p className="text-[10pt] italic">Tidak ada data.</p>}
                             </div>
@@ -2052,6 +2116,14 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                     <input name="fatherName" value={formData.fatherName || ''} onChange={handleInputChange} className="w-full input-cyber rounded-xl p-2.5 text-slate-800 text-[10px] focus:border-primary outline-none" />
                   </div>
                   <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-500 uppercase">Alamat Ayah</label>
+                    <input name="fatherAddress" value={formData.fatherAddress || ''} onChange={handleInputChange} className="w-full input-cyber rounded-xl p-2.5 text-slate-800 text-[10px] focus:border-primary outline-none" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-500 uppercase">No HP Ayah</label>
+                    <input name="fatherPhone" value={formData.fatherPhone || ''} onChange={handleInputChange} className="w-full input-cyber rounded-xl p-2.5 text-slate-800 text-[10px] focus:border-primary outline-none" />
+                  </div>
+                  <div className="space-y-1">
                     <label className="text-[10px] font-black text-slate-500 uppercase">Pekerjaan Ayah</label>
                     <input name="fatherJob" value={formData.fatherJob || ''} onChange={handleInputChange} className="w-full input-cyber rounded-xl p-2.5 text-slate-800 text-[10px] focus:border-primary outline-none" />
                   </div>
@@ -2064,12 +2136,48 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                     <input name="motherName" value={formData.motherName || ''} onChange={handleInputChange} className="w-full input-cyber rounded-xl p-2.5 text-slate-800 text-[10px] focus:border-primary outline-none" />
                   </div>
                   <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-500 uppercase">Alamat Ibu</label>
+                    <input name="motherAddress" value={formData.motherAddress || ''} onChange={handleInputChange} className="w-full input-cyber rounded-xl p-2.5 text-slate-800 text-[10px] focus:border-primary outline-none" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-500 uppercase">No HP Ibu</label>
+                    <input name="motherPhone" value={formData.motherPhone || ''} onChange={handleInputChange} className="w-full input-cyber rounded-xl p-2.5 text-slate-800 text-[10px] focus:border-primary outline-none" />
+                  </div>
+                  <div className="space-y-1">
                     <label className="text-[10px] font-black text-slate-500 uppercase">Pekerjaan Ibu</label>
                     <input name="motherJob" value={formData.motherJob || ''} onChange={handleInputChange} className="w-full input-cyber rounded-xl p-2.5 text-slate-800 text-[10px] focus:border-primary outline-none" />
                   </div>
                   <div className="space-y-1">
                     <label className="text-[10px] font-black text-slate-500 uppercase">Agama Ibu</label>
                     <input name="motherReligion" value={formData.motherReligion || ''} onChange={handleInputChange} className="w-full input-cyber rounded-xl p-2.5 text-slate-800 text-[10px] focus:border-primary outline-none" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-500 uppercase">Nama Wali</label>
+                    <input name="guardianName" value={formData.guardianName || ''} onChange={handleInputChange} className="w-full input-cyber rounded-xl p-2.5 text-slate-800 text-[10px] focus:border-primary outline-none" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-500 uppercase">Status Wali</label>
+                    <select name="guardianStatus" value={formData.guardianStatus || ''} onChange={handleInputChange} className="w-full input-cyber rounded-xl p-2.5 text-slate-800 text-[10px] focus:border-primary outline-none">
+                      <option value="">Pilih...</option>
+                      <option value="Kakek/ Nenek">Kakek/ Nenek</option>
+                      <option value="Kakak">Kakak</option>
+                      <option value="Saudara">Saudara</option>
+                      <option value="Orang Lain">Orang Lain</option>
+                      <option value="Yayasan">Yayasan</option>
+                      <option value="Lainnya">Lainnya</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-500 uppercase">No HP Wali</label>
+                    <input name="guardianPhone" value={formData.guardianPhone || ''} onChange={handleInputChange} className="w-full input-cyber rounded-xl p-2.5 text-slate-800 text-[10px] focus:border-primary outline-none" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-500 uppercase">Pekerjaan Wali</label>
+                    <input name="guardianJob" value={formData.guardianJob || ''} onChange={handleInputChange} className="w-full input-cyber rounded-xl p-2.5 text-slate-800 text-[10px] focus:border-primary outline-none" />
+                  </div>
+                  <div className="space-y-1 md:col-span-2">
+                    <label className="text-[10px] font-black text-slate-500 uppercase">Alamat Wali</label>
+                    <input name="guardianAddress" value={formData.guardianAddress || ''} onChange={handleInputChange} className="w-full input-cyber rounded-xl p-2.5 text-slate-800 text-[10px] focus:border-primary outline-none" />
                   </div>
                   <div className="space-y-1">
                     <label className="text-[10px] font-black text-slate-500 uppercase">Anak Ke</label>
@@ -2194,6 +2302,7 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                         <p className="text-blue-400 text-[10px] uppercase font-black border-b border-slate-200 pb-1">Ayah Kandung</p>
                         <div className="space-y-1 font-bold text-[11px] text-slate-800">
                           <p className="text-xs font-black uppercase">{student.fatherName || '-'}</p>
+                          {student.fatherAddress && <p className="text-slate-500 italic text-[10px]">Alamat: {student.fatherAddress}</p>}
                           <p className="text-slate-500">{student.fatherJob || '-'} ({student.fatherReligion || '-'})</p>
                           <WhatsAppLink phone={student.fatherPhone} className="text-blue-500 font-black" />
                         </div>
@@ -2203,6 +2312,7 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                         <p className="text-pink-400 text-[10px] uppercase font-black border-b border-slate-200 pb-1">Ibu Kandung</p>
                         <div className="space-y-1 font-bold text-[11px] text-slate-800">
                           <p className="text-xs font-black uppercase">{student.motherName || '-'}</p>
+                          {student.motherAddress && <p className="text-slate-500 italic text-[10px]">Alamat: {student.motherAddress}</p>}
                           <p className="text-slate-500">{student.motherJob || '-'} ({student.motherReligion || '-'})</p>
                           <WhatsAppLink phone={student.motherPhone} className="text-pink-500 font-black" />
                         </div>
@@ -2210,7 +2320,7 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
 
                       {student.guardianName && (
                         <div className="col-span-2 space-y-2 mt-4">
-                          <p className="text-amber-400 text-[10px] uppercase font-black border-b border-slate-200 pb-1">Wali Siswa</p>
+                          <p className="text-amber-400 text-[10px] uppercase font-black border-b border-slate-200 pb-1">Wali Siswa {student.guardianStatus ? `(${student.guardianStatus})` : ''}</p>
                           <div className="grid grid-cols-2 gap-2 font-bold text-[11px] text-slate-800">
                             <div>
                               <p className="text-xs font-black uppercase">{student.guardianName}</p>
@@ -2224,15 +2334,6 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                           </div>
                         </div>
                       )}
-
-                      <div className="col-span-2 space-y-1">
-                        <p className="text-slate-500 text-[9px] uppercase font-black">Alamat Ortu / Wali</p>
-                        <p className="text-slate-800 leading-relaxed italic text-[11px]">{student.parentAddress || '-'}</p>
-                      </div>
-                      <div className="col-span-2 space-y-1">
-                        <p className="text-slate-500 text-[9px] uppercase font-black">Nomor Telepon / WA orang tua</p>
-                        <WhatsAppLink phone={student.parentPhoneWA} className="text-emerald-600 font-black text-[11px]" />
-                      </div>
                     </div>
                   </section>
                 </div>
@@ -2281,7 +2382,7 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                   <h5 className="flex items-center gap-2.5 text-[10px] font-black text-blue-400 uppercase tracking-[0.3em] border-l-4 border-blue-600 pl-4">Catatan Anekdot</h5>
                 </div>
                 <div className="overflow-x-auto">
-                  {eventLogs.length === 0 ? (
+                  {studentEventLogs.length === 0 ? (
                     <p className="text-[10px] italic text-slate-500">Belum ada catatan anekdot.</p>
                   ) : (
                     <table className="w-full text-left border-collapse">
@@ -2292,7 +2393,7 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-50">
-                        {eventLogs.map(log => (
+                        {studentEventLogs.map(log => (
                           <tr key={log.id} className="group">
                             <td className="py-2 pr-2 align-top">
                               <div className="text-[9px] font-black text-blue-400 uppercase tracking-widest">{log.date}</div>
@@ -2341,15 +2442,35 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
               <div className="lg:col-span-1 glass-card p-4 rounded-3xl border border-slate-200 shadow-lg bg-white/90">
                 <div className="flex justify-between items-center mb-3">
                   <h5 className="flex items-center gap-2.5 text-[10px] font-black text-red-400 uppercase tracking-[0.3em] border-l-4 border-red-600 pl-4">Catatan Kasus</h5>
-                  <button onClick={() => setShowViolationForm(true)} className="p-1.5 bg-red-900/20 text-red-500 rounded-lg hover:bg-red-900/40 transition-all"><Plus className="w-3 h-3" /></button>
+                  <button onClick={() => {
+                    setEditingViolationId(null);
+                    setViolationData({
+                      date: new Date().toISOString().split('T')[0],
+                      violation: '',
+                      level: 'ringan',
+                      actionTaken: '',
+                      description: ''
+                    });
+                    setShowViolationForm(true);
+                  }} className="p-1.5 bg-red-900/20 text-red-500 rounded-lg hover:bg-red-900/40 transition-all"><Plus className="w-3 h-3" /></button>
                 </div>
                 <div className="space-y-2">
                   {studentViolations.length === 0 ? (
                     <p className="text-[9px] italic text-slate-500">Belum ada catatan kasus.</p>
                   ) : (
                     studentViolations.map(vio => (
-                      <div key={vio.id} className="p-1 bg-white/60 rounded-xl border border-slate-200">
-                        <p className="text-[8px] font-black text-red-400 uppercase tracking-widest">{vio.date} - {vio.level}</p>
+                      <div key={vio.id} className="p-2 bg-white/60 rounded-xl border border-slate-200 group relative">
+                        <div className="flex justify-between items-start">
+                          <p className="text-[8px] font-black text-red-400 uppercase tracking-widest">{vio.date} - {vio.level}</p>
+                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button onClick={() => startEditViolation(vio)} className="p-1 hover:bg-indigo-50 text-indigo-400 rounded transition-colors" title="Edit">
+                              <Edit className="w-3 h-3" />
+                            </button>
+                            <button onClick={() => handleDeleteViolationClick(vio.id)} className="p-1 hover:bg-rose-50 text-rose-500 rounded transition-colors" title="Hapus">
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
                         <p className="text-[10px] text-slate-600 mt-0.5 font-bold">{vio.violation}</p>
                         <p className="text-[9px] text-slate-500 mt-0.5 italic">"{vio.description}"</p>
                         <p className="text-[8px] text-emerald-600 mt-0.5 font-bold">Tindakan: {vio.actionTaken}</p>
@@ -2637,8 +2758,10 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
         <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-50/60 backdrop-blur-sm">
           <div className="bg-white w-full max-w-lg rounded-3xl border border-slate-200 p-5 shadow-2xl animate-in zoom-in-95">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-black text-slate-800 uppercase tracking-tight">Tambah Catatan Kasus</h3>
-              <button onClick={() => setShowViolationForm(false)} className="p-1.5 hover:bg-slate-100 rounded-xl transition-all text-slate-500"><X className="w-3.5 h-3.5" /></button>
+              <h3 className="text-lg font-black text-slate-800 uppercase tracking-tight">
+                {editingViolationId ? 'Edit Catatan Kasus' : 'Tambah Catatan Kasus'}
+              </h3>
+              <button onClick={() => { setShowViolationForm(false); setEditingViolationId(null); }} className="p-1.5 hover:bg-slate-100 rounded-xl transition-all text-slate-500"><X className="w-3.5 h-3.5" /></button>
             </div>
             <form onSubmit={handleViolationSubmit} className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
@@ -2667,7 +2790,9 @@ const StudentPersonalBook: React.FC<StudentPersonalBookProps> = ({
                 <label className="text-[9px] font-black text-slate-500 uppercase">Tindakan</label>
                 <input required value={violationData.actionTaken} onChange={e => setViolationData({...violationData, actionTaken: e.target.value})} className="w-full p-2 text-[10px] input-cyber rounded-xl text-slate-800" placeholder="Tindakan yang diambil..." />
               </div>
-              <button type="submit" className="w-full py-2 bg-rose-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl">SIMPAN CATATAN KASUS</button>
+              <button type="submit" className="w-full py-2 bg-rose-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl">
+                {editingViolationId ? 'PERBARUI CATATAN KASUS' : 'SIMPAN CATATAN KASUS'}
+              </button>
             </form>
           </div>
         </div>

@@ -171,8 +171,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
       {/* Charts Row 1 */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         {/* Line Chart: Activity Over Time */}
-        <div className="lg:col-span-2 glass-card p-3 rounded-lg border border-slate-100 bg-white/80 space-y-3">
-          <div className="flex justify-between items-center">
+        <div className="lg:col-span-2 glass-card p-3.5 rounded-lg border border-slate-100 bg-white/80 flex flex-col justify-between min-h-[300px]">
+          <div className="flex justify-between items-center mb-2">
             <div className="flex items-center gap-2">
               <LineChartIcon className="w-3.5 h-3.5 text-primary" />
               <h4 className="text-[10px] font-bold text-slate-900 uppercase tracking-tight">Tren Layanan BK (6 Bulan Terakhir)</h4>
@@ -181,9 +181,9 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
               <button className="p-1 bg-slate-50 rounded-md text-slate-500 hover:text-slate-600 transition-all"><Download className="w-3 h-3" /></button>
             </div>
           </div>
-          <div className="h-[110px] w-full">
+          <div className="h-[240px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={timeSeriesData}>
+              <AreaChart data={timeSeriesData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="var(--primary-color)" stopOpacity={0.2}/>
@@ -224,21 +224,21 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         </div>
 
         {/* Pie Chart: Distribution */}
-        <div className="glass-card p-3 rounded-lg border border-slate-100 bg-white/80 space-y-3">
-          <div className="flex items-center gap-2">
+        <div className="glass-card p-3.5 rounded-lg border border-slate-100 bg-white/80 flex flex-col justify-between min-h-[300px]">
+          <div className="flex items-center gap-2 mb-2">
             <PieChartIcon className="w-3.5 h-3.5 text-primary" />
             <h4 className="text-[10px] font-bold text-slate-900 uppercase tracking-tight">Jenis Layanan</h4>
           </div>
-          <div className="h-[110px] w-full">
+          <div className="h-[240px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={typeDistribution}
                   cx="50%"
-                  cy="50%"
-                  innerRadius={45}
-                  outerRadius={60}
-                  paddingAngle={5}
+                  cy="42%"
+                  innerRadius={38}
+                  outerRadius={62}
+                  paddingAngle={4}
                   dataKey="value"
                 >
                   {typeDistribution.map((entry, index) => (
@@ -246,13 +246,15 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                   ))}
                 </Pie>
                 <Tooltip 
-                  contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', fontSize: '8px', color: '#0f172a' }}
+                  contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', fontSize: '9px', color: '#0f172a' }}
                 />
                 <Legend 
-                  layout="vertical" 
+                  layout="horizontal" 
                   verticalAlign="bottom" 
                   align="center"
-                  wrapperStyle={{ fontSize: '8px', paddingTop: '10px', color: '#64748b' }}
+                  iconSize={8}
+                  iconType="circle"
+                  wrapperStyle={{ fontSize: '8px', color: '#64748b', paddingTop: '4px' }}
                 />
               </PieChart>
             </ResponsiveContainer>

@@ -1,6 +1,7 @@
 
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { ViewMode, EventLog, TeacherData, Student } from '../types';
+import Pagination from './Pagination';
 import { 
   Plus, Search, Calendar, Clock, Edit, Trash2, 
   X, Save, ClipboardList, Info, ArrowLeft, 
@@ -66,8 +67,25 @@ const AnecdotalRecordManagement: React.FC<AnecdotalRecordManagementProps> = ({
       const matchesStatus = statusFilter === 'SEMUA' || l.resolution.toLowerCase().includes(statusFilter.toLowerCase());
       
       return matchesSearch && matchesClass && matchesStudent && matchesStatus;
+    }).sort((a, b) => {
+      const dateTimeA = `${a.date}T${a.time || '00:00'}`;
+      const dateTimeB = `${b.date}T${b.time || '00:00'}`;
+      return dateTimeB.localeCompare(dateTimeA);
     });
   }, [logs, searchQuery, classFilter, studentFilter, statusFilter]);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
+  const totalPages = Math.max(1, Math.ceil(filteredLogs.length / itemsPerPage));
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, classFilter, studentFilter, statusFilter]);
+
+  const paginatedLogs = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredLogs.slice(start, start + itemsPerPage);
+  }, [filteredLogs, currentPage]);
 
   const studentsInFilterClass = useMemo(() => {
     if (classFilter === 'SEMUA') return students;
@@ -141,7 +159,7 @@ const AnecdotalRecordManagement: React.FC<AnecdotalRecordManagementProps> = ({
 
   const handleDownloadDocx = (log: EventLog) => {
     const content = `
-      CATATAN ANEKDOT - JURNAL GURU BK PRO
+      CATATAN ANEKDOT - RUANG DIGITAL BK
       ------------------------------------
       Tanggal: ${log.date}
       Jam: ${log.time}
@@ -530,16 +548,16 @@ const AnecdotalRecordManagement: React.FC<AnecdotalRecordManagementProps> = ({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {filteredLogs.length === 0 ? (
+            {paginatedLogs.length === 0 ? (
               <tr>
                 <td colSpan={8} className="py-20 text-center">
                   <AlertCircle className="w-12 h-12 text-slate-300 mx-auto mb-3" />
                   <p className="text-slate-400 font-bold uppercase tracking-widest text-[10px] italic">Belum ada catatan anekdot terdokumentasi.</p>
                 </td>
               </tr>
-            ) : filteredLogs.map((log, index) => (
+            ) : paginatedLogs.map((log, index) => (
               <tr key={log.id} className="hover:bg-blue-50/30 transition-colors group">
-                <td className="p-3 text-[10px] text-slate-500 font-bold text-center">{index + 1}</td>
+                <td className="p-3 text-[10px] text-slate-500 font-bold text-center">{(currentPage - 1) * 15 + index + 1}</td>
                 <td className="p-3">
                   <div className="text-[10px] font-black text-slate-800">{new Date(log.date).toLocaleDateString('id-ID', {day:'2-digit', month:'short', year:'numeric'})}</div>
                 </td>
@@ -587,6 +605,16 @@ const AnecdotalRecordManagement: React.FC<AnecdotalRecordManagementProps> = ({
             ))}
           </tbody>
         </table>
+
+        <div className="p-4 border-t border-slate-100">
+          <Pagination 
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+            totalItems={filteredLogs.length}
+            itemsPerPage={15}
+          />
+        </div>
       </div>
 
       {previewLog && (

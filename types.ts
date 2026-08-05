@@ -55,6 +55,9 @@ export interface TeacherData {
   principalName?: string;
   principalNip?: string;
   phone?: string;
+  schoolPhone?: string;
+  schoolWebsite?: string;
+  schoolEmail?: string;
   orgDiagram?: string;
   googleFormUrl?: string;
   subjects?: SubjectDefinition[];
@@ -109,16 +112,19 @@ export interface Student {
   childStatus?: 'Orang Tua Lengkap' | 'Yatim' | 'Piatu' | 'Yatim-Piatu' | ''; // Status Anak
   // Data Orang Tua Spesifik
   fatherName?: string;
+  fatherAddress?: string;
   fatherPhone?: string;
   fatherJob?: string;
   fatherEducation?: string;
   fatherReligion?: string;
   motherName?: string;
+  motherAddress?: string;
   motherPhone?: string;
   motherJob?: string;
   motherEducation?: string;
   motherReligion?: string;
   guardianName?: string;
+  guardianStatus?: 'Kakek/ Nenek' | 'Kakak' | 'Saudara' | 'Orang Lain' | 'Yayasan' | 'Lainnya' | '';
   guardianPhone?: string;
   guardianJob?: string;
   guardianAddress?: string;
@@ -126,7 +132,7 @@ export interface Student {
   parentName?: string;
   parentPhoneWA?: string;
   parentJob?: string;
-  parentAddress: string; // Alamat Orang Tua / Wali
+  parentAddress?: string; // Alamat Orang Tua / Wali
   notes: string;
   academicYear?: string;
   semester1Note?: string;
@@ -259,7 +265,7 @@ export interface EconomicallyDisadvantagedStudent {
   assistanceSource?: string;
 }
 
-export type AttendanceStatus = 'Sakit' | 'Ijin' | 'Alpa' | 'Dispensasi';
+export type AttendanceStatus = 'Masuk' | 'Sakit' | 'Ijin' | 'Alpa' | 'Dispensasi';
 
 export interface AttendanceRecord {
   id: string;
@@ -399,6 +405,7 @@ export interface TDA {
   learningStyle: string;
   personalityType: string;
   multipleIntelligences: string;
+  iq?: string;
   talentInterest: string;
   careerKey: string;
   date: string;
@@ -599,6 +606,15 @@ export interface HomeroomJournalTemplate {
   fields: HomeroomTemplateField[];
   createdAt: string;
   isDefault?: boolean;
+}
+
+export interface HomeroomStudent {
+  id: string;
+  name: string;
+  gender: 'L' | 'P';
+  className: string;
+  address: string;
+  phone: string;
 }
 
 export interface HomeroomJournalEntry {

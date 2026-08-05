@@ -94,11 +94,24 @@ const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
         <div className="flex-1 overflow-y-auto p-8" ref={reportRef}>
           <div style={{ fontFamily: 'Times New Roman' }}>
             {/* Letterhead */}
-            <div className="text-center border-b-2 border-black pb-4 mb-6">
-              <h1 className="text-xl font-bold uppercase">{teacherData.govOrFoundation}</h1>
-              <h1 className="text-xl font-bold uppercase">{teacherData.deptOrFoundation}</h1>
-              <h1 className="text-2xl font-bold uppercase">{teacherData.school}</h1>
-              <p>{teacherData.schoolAddress}</p>
+            <div className="flex items-center justify-between border-b-2 border-black pb-4 mb-6">
+              <div className="w-16 shrink-0">
+                {teacherData.logoGov && <img src={teacherData.logoGov} className="w-full h-16 object-contain" alt="Logo Pemda" />}
+              </div>
+              <div className="flex-1 text-center px-2">
+                <h1 className="text-xl font-bold uppercase">{teacherData.govOrFoundation || "PEMERINTAH DAERAH"}</h1>
+                <h1 className="text-xl font-bold uppercase">{teacherData.deptOrFoundation || "DINAS PENDIDIKAN"}</h1>
+                <h1 className="text-2xl font-bold uppercase">{teacherData.school || "NAMA SEKOLAH"}</h1>
+                <p className="text-xs">
+                  {teacherData.schoolAddress}
+                  {teacherData.schoolPhone ? ` | Telp: ${teacherData.schoolPhone}` : ''}
+                  {teacherData.schoolWebsite ? ` | Web: ${teacherData.schoolWebsite}` : ''}
+                  {teacherData.schoolEmail ? ` | Email: ${teacherData.schoolEmail}` : ''}
+                </p>
+              </div>
+              <div className="w-16 shrink-0">
+                {teacherData.logoSchool && <img src={teacherData.logoSchool} className="w-full h-16 object-contain" alt="Logo Sekolah" />}
+              </div>
             </div>
 
             <h2 className="text-center font-bold text-lg uppercase mb-6">Laporan {type === 'kasus' ? 'Catatan Kasus' : 'Catatan Anekdot'}</h2>

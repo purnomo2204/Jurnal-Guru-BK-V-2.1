@@ -1,7 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { ViewMode, DailyJournal, TeacherData } from '../types';
-import { Calendar, Clock, FileText, MapPin, Edit2, Trash2, Plus, Search, Filter, Tag, Eye, X, Info, Users, FileOutput } from 'lucide-react';
+import { Calendar, Clock, FileText, MapPin, Edit2, Trash2, Plus, Search, Filter, Tag, Eye, X, Info, Users, FileOutput, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import DailyJournalReportModal from './DailyJournalReportModal';
+
+const ITEMS_PER_PAGE = 15;
 
 const DailyJournalManagement: React.FC<{
   journals: DailyJournal[];
@@ -17,6 +19,12 @@ const DailyJournalManagement: React.FC<{
   const [selectedJournal, setSelectedJournal] = useState<DailyJournal | null>(null);
   const [journalToDelete, setJournalToDelete] = useState<string | null>(null);
   const [showReportModal, setShowReportModal] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Reset page to 1 when filters or search change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, categoryFilter, statusFilter]);
 
   const availableCategories = useMemo(() => {
     const standard = ['Tugas Pokok', 'Tugas Tambahan', 'Lain - Lain'];
@@ -40,8 +48,26 @@ const DailyJournalManagement: React.FC<{
       const matchesStatus = statusFilter === 'SEMUA' || journal.status === statusFilter;
       
       return matchesSearch && matchesCategory && matchesStatus;
-    }).sort((a, b) => b.date.localeCompare(a.date));
+    }).sort((a, b) => {
+      const dateCompare = (b.date || '').localeCompare(a.date || '');
+      if (dateCompare !== 0) return dateCompare;
+      const timeCompare = (b.time || '').localeCompare(a.time || '');
+      if (timeCompare !== 0) return timeCompare;
+      return (b.id || '').localeCompare(a.id || '');
+    });
   }, [journals, searchTerm, categoryFilter, statusFilter]);
+
+  const totalItems = filteredJournals.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE));
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedJournals = useMemo(() => {
+    const start = (safePage - 1) * ITEMS_PER_PAGE;
+    return filteredJournals.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredJournals, safePage]);
+
+  const startIndex = totalItems === 0 ? 0 : (safePage - 1) * ITEMS_PER_PAGE + 1;
+  const endIndex = Math.min(safePage * ITEMS_PER_PAGE, totalItems);
 
   return (
     <div className="max-w-5xl mx-auto p-4 space-y-4">
@@ -129,83 +155,177 @@ const DailyJournalManagement: React.FC<{
                   </td>
                 </tr>
               ) : (
-                filteredJournals.map((journal, index) => (
-                  <tr key={journal.id} className="hover:bg-slate-50/80 transition-colors group">
-                    <td className="px-3 py-2 text-[10px] font-bold text-slate-400 text-center">{index + 1}</td>
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-700">
-                        <Calendar className="w-3 h-3 text-blue-500" />
-                        <span>{journal.day}, {journal.date}</span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-600">
-                        <Clock className="w-3 h-3 text-blue-400" />
-                        <span>{journal.time}</span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2">
-                      <span className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded border ${
-                        journal.activityType === 'Tugas Pokok' ? 'bg-blue-50 text-blue-600 border-blue-100' :
-                        journal.activityType === 'Tugas Tambahan' ? 'bg-purple-50 text-purple-600 border-purple-100' :
-                        'bg-slate-50 text-slate-600 border-slate-100'
-                      }`}>
-                        {journal.activityType}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="max-w-xs">
-                        <p className="text-[10px] font-black text-slate-900 truncate group-hover:text-blue-600 transition-colors">{journal.activityName}</p>
-                        <p className="text-[9px] text-slate-500 truncate">{journal.description}</p>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-1 text-[10px] font-bold text-slate-600">
-                        <MapPin className="w-3 h-3 text-rose-400" />
-                        <span className="truncate">{journal.place}</span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2 text-center">
-                      <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-full border ${
-                        journal.status === 'Selesai' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 
-                        journal.status === 'Belum Selesai' ? 'bg-amber-50 text-amber-700 border-amber-100' :
-                        journal.status === 'Ditunda' ? 'bg-blue-50 text-blue-700 border-blue-100' :
-                        'bg-rose-50 text-rose-700 border-rose-100'
-                      }`}>
-                        {journal.status}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex items-center justify-center gap-1">
-                        <button 
-                          onClick={() => setSelectedJournal(journal)}
-                          className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-all"
-                          title="Lihat Detail"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-                        <button 
-                          onClick={() => onEdit(journal)}
-                          className="p-1 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-md transition-all"
-                          title="Edit"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button 
-                          onClick={() => setJournalToDelete(journal.id)} 
-                          className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-all"
-                          title="Hapus"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                paginatedJournals.map((journal, index) => {
+                  const realIndex = (safePage - 1) * ITEMS_PER_PAGE + index + 1;
+                  return (
+                    <tr key={journal.id} className="hover:bg-slate-50/80 transition-colors group">
+                      <td className="px-3 py-2 text-[10px] font-bold text-slate-400 text-center">{realIndex}</td>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-700">
+                          <Calendar className="w-3 h-3 text-blue-500" />
+                          <span>{journal.day}, {journal.date}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-600">
+                          <Clock className="w-3 h-3 text-blue-400" />
+                          <span>{journal.time}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <span className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded border ${
+                          journal.activityType === 'Tugas Pokok' ? 'bg-blue-50 text-blue-600 border-blue-100' :
+                          journal.activityType === 'Tugas Tambahan' ? 'bg-purple-50 text-purple-600 border-purple-100' :
+                          'bg-slate-50 text-slate-600 border-slate-100'
+                        }`}>
+                          {journal.activityType}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="max-w-xs">
+                          <p className="text-[10px] font-black text-slate-900 truncate group-hover:text-blue-600 transition-colors">{journal.activityName}</p>
+                          <p className="text-[9px] text-slate-500 truncate">{journal.description}</p>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-1 text-[10px] font-bold text-slate-600">
+                          <MapPin className="w-3 h-3 text-rose-400" />
+                          <span className="truncate">{journal.place}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 text-center">
+                        <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-full border ${
+                          journal.status === 'Selesai' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 
+                          journal.status === 'Belum Selesai' ? 'bg-amber-50 text-amber-700 border-amber-100' :
+                          journal.status === 'Ditunda' ? 'bg-blue-50 text-blue-700 border-blue-100' :
+                          'bg-rose-50 text-rose-700 border-rose-100'
+                        }`}>
+                          {journal.status}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center justify-center gap-1">
+                          <button 
+                            onClick={() => setSelectedJournal(journal)}
+                            className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-all"
+                            title="Lihat Detail"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button 
+                            onClick={() => onEdit(journal)}
+                            className="p-1 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-md transition-all"
+                            title="Edit"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button 
+                            onClick={() => setJournalToDelete(journal.id)} 
+                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-all"
+                            title="Hapus"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Bar */}
+        {totalItems > 0 && (
+          <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 font-medium">
+            <div className="flex items-center gap-2 text-[11px] font-bold text-slate-500">
+              <span>
+                Menampilkan <strong className="text-slate-800">{startIndex}</strong> - <strong className="text-slate-800">{endIndex}</strong> dari <strong className="text-blue-600">{totalItems}</strong> data
+              </span>
+              {totalPages > 1 && (
+                <span className="bg-slate-200/80 text-slate-700 text-[10px] px-2 py-0.5 rounded-full font-black">
+                  Halaman {safePage} dari {totalPages}
+                </span>
+              )}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => setCurrentPage(1)}
+                  disabled={safePage === 1}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-slate-600 shadow-sm"
+                  title="Halaman Pertama"
+                >
+                  <ChevronsLeft className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  disabled={safePage === 1}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-slate-700 font-bold text-[11px] flex items-center gap-1 shadow-sm"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Kembali</span>
+                </button>
+
+                {/* Page number buttons */}
+                <div className="flex items-center gap-1 mx-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .filter(p => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
+                    .reduce<(number | string)[]>((acc, page, idx, array) => {
+                      if (idx > 0 && (page as number) - (array[idx - 1] as number) > 1) {
+                        acc.push('...');
+                      }
+                      acc.push(page);
+                      return acc;
+                    }, [])
+                    .map((item, idx) => {
+                      if (item === '...') {
+                        return (
+                          <span key={`dots-${idx}`} className="px-1 text-slate-400 text-xs font-bold">
+                            ...
+                          </span>
+                        );
+                      }
+                      const pageNum = item as number;
+                      const isActive = pageNum === safePage;
+                      return (
+                        <button
+                          key={pageNum}
+                          onClick={() => setCurrentPage(pageNum)}
+                          className={`min-w-[28px] h-7 px-2 rounded-lg text-[11px] font-black transition-all ${
+                            isActive
+                              ? 'bg-blue-600 text-white shadow-md shadow-blue-200 scale-105'
+                              : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      );
+                    })}
+                </div>
+
+                <button
+                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                  disabled={safePage === totalPages}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-slate-700 font-bold text-[11px] flex items-center gap-1 shadow-sm"
+                >
+                  <span>Lanjut</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => setCurrentPage(totalPages)}
+                  disabled={safePage === totalPages}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-slate-600 shadow-sm"
+                  title="Halaman Terakhir"
+                >
+                  <ChevronsRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Delete Confirmation Modal */}

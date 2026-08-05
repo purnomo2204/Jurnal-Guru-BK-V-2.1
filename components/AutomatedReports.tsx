@@ -30,10 +30,21 @@ const AutomatedReports: React.FC<AutomatedReportsProps> = ({
   teacherData,
   showNotification
 }) => {
+  const [selectedClass, setSelectedClass] = useState<string>('');
   const [selectedStudentId, setSelectedStudentId] = useState<string>('');
   const [selectedWeek, setSelectedWeek] = useState<string>('');
   const [generatedReport, setGeneratedReport] = useState<any>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+
+  const availableClasses = useMemo(() => {
+    const classList = Array.from(new Set(students.map(s => s.className).filter(Boolean))) as string[];
+    return classList.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+  }, [students]);
+
+  const filteredStudents = useMemo(() => {
+    if (!selectedClass) return students;
+    return students.filter(s => s.className === selectedClass);
+  }, [students, selectedClass]);
 
   const handleGenerateStudentReport = async () => {
     if (!selectedStudentId) {
@@ -393,20 +404,34 @@ const AutomatedReports: React.FC<AutomatedReportsProps> = ({
           </div>
           <div className="space-y-3">
             <div className="space-y-1">
-              <label className="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">Pilih Siswa</label>
+              <label className="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">PILIH KELAS</label>
+              <select 
+                value={selectedClass} 
+                onChange={e => {
+                  setSelectedClass(e.target.value);
+                  setSelectedStudentId('');
+                }}
+                className="w-full p-2 text-[10px] font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all cursor-pointer"
+              >
+                <option value="">-- Pilih Kelas --</option>
+                {availableClasses.map(c => <option key={c} value={c}>Kelas {c}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">NAMA SISWA</label>
               <select 
                 value={selectedStudentId} 
                 onChange={e => setSelectedStudentId(e.target.value)}
-                className="w-full p-2 text-[10px] font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                className="w-full p-2 text-[10px] font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all cursor-pointer"
               >
-                <option value="">-- Pilih Siswa --</option>
-                {students.map(s => <option key={s.id} value={s.id}>{s.name} ({s.className})</option>)}
+                <option value="">-- Pilih Nama Siswa --</option>
+                {filteredStudents.map(s => <option key={s.id} value={s.id}>{s.name} ({s.className})</option>)}
               </select>
             </div>
             <button 
               onClick={handleGenerateStudentReport} 
-              disabled={isGenerating}
-              className="w-full bg-white hover:bg-slate-100 text-slate-800 px-4 py-2 rounded-lg font-black text-[9px] uppercase tracking-widest transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
+              disabled={isGenerating || !selectedStudentId}
+              className="w-full bg-white hover:bg-slate-100 text-slate-800 px-4 py-2 rounded-lg font-black text-[9px] uppercase tracking-widest transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {isGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
               Buat Laporan Individu

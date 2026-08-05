@@ -1199,7 +1199,7 @@ const SociometryManagement: React.FC<SociometryManagementProps> = ({ students, s
             )}
 
             <div className="mt-8 border-t pt-4 flex justify-end">
-              <p className="text-[10px] text-slate-400 italic">Laporan Sosiometri Digital - Jurnal Guru BK</p>
+              <p className="text-[10px] text-slate-400 italic">Laporan Sosiometri Digital - RUANG DIGITAL BK</p>
             </div>
           </div>
         </div>
